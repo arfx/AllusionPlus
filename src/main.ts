@@ -13,7 +13,7 @@ import {
   Rectangle,
   Tray,
 } from 'electron';
-import { spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import path from 'path';
 import fse from 'fs-extra';
 import { autoUpdater, UpdateInfo } from 'electron-updater';
@@ -25,7 +25,110 @@ import { createBugReport, githubUrl } from '../common/config';
 import { IS_DEV, IS_MAC } from '../common/process';
 import { TagDTO, ROOT_TAG_ID } from './api/tag';
 import { MainMessenger } from './ipc/main';
-import { WindowSystemButtonPress } from './ipc/messages';
+import { ExplorerDirectoryEntry, WindowSystemButtonPress } from './ipc/messages';
+import { isPerfEnabled, recordPerf, recordPerfEvent, writePerfLine } from '../common/perf';
+import { monitorEventLoopDelay } from 'perf_hooks';
+
+
+const eventLoopDelayMonitor = monitorEventLoopDelay({ resolution: 20 });
+if (isPerfEnabled()) {
+  eventLoopDelayMonitor.enable();
+  setInterval(() => {
+    const meanMs = eventLoopDelayMonitor.mean / 1e6;
+    const maxMs = eventLoopDelayMonitor.max / 1e6;
+    writePerfLine(`[perf] main.eventLoopDelay mean=${meanMs.toFixed(1)}ms max=${maxMs.toFixed(1)}ms`);
+    eventLoopDelayMonitor.reset();
+  }, 1000).unref();
+}
+
+const explorerRemoteDriveLetters = new Set<string>();
+const activeRecursiveExplorerPaths = new Set<string>();
+const EXPLORER_REMOTE_READ_TIMEOUT_MS = 1800;
+const EXPLORER_CHUNK_SIZE = 200;
+const EXPLORER_IGNORED_DIRECTORIES = new Set([
+  'recovery',
+  'system volume information',
+  '$recycle.bin',
+  'node_modules',
+  '.git',
+]);
+
+const isRemoteExplorerPath = (absolutePath: string): boolean => {
+  if (absolutePath.startsWith('\\\\')) return true;
+  const drive = absolutePath.match(/^([a-zA-Z]):[\\/]/);
+  return !!drive && explorerRemoteDriveLetters.has(drive[1].toUpperCase());
+};
+
+const readExplorerDirents = async (absolutePath: string): Promise<import('fs').Dirent[]> => {
+  const startedAt = performance.now();
+  const request = fse.readdir(absolutePath, { withFileTypes: true });
+  if (!isRemoteExplorerPath(absolutePath)) {
+    const entries = await request;
+    recordPerf('explorer.readdir', performance.now() - startedAt);
+    return entries;
+  }
+
+  let timeout: NodeJS.Timeout | undefined;
+  try {
+    const outcome = await Promise.race([
+      request.then((entries) => ({ entries })),
+      new Promise<{ timeout: true }>((resolve) => {
+        timeout = setTimeout(() => resolve({ timeout: true }), EXPLORER_REMOTE_READ_TIMEOUT_MS);
+      }),
+    ]);
+    if ('timeout' in outcome) {
+      throw new Error(`Network location did not respond within ${EXPLORER_REMOTE_READ_TIMEOUT_MS} ms: ${absolutePath}`);
+    }
+    recordPerf('explorer.readdir', performance.now() - startedAt);
+    return outcome.entries;
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+};
+
+const getExplorerDriveRoots = async (): Promise<ExplorerDirectoryEntry[]> => {
+  if (process.platform !== 'win32') {
+    return [{ name: '/', path: '/', isDirectory: true }];
+  }
+
+  // GetLogicalDrives/GetDriveType only read Windows drive metadata. Do not stat
+  // or enumerate the roots here: mapped offline drives must never delay the tree.
+  const psScript = [
+    '$source = \'using System; using System.Runtime.InteropServices; public static class AllusionNativeDrives { [DllImport("kernel32.dll", SetLastError=true)] public static extern uint GetLogicalDrives(); [DllImport("kernel32.dll", CharSet=CharSet.Unicode, EntryPoint="GetDriveTypeW", ExactSpelling=true)] public static extern uint GetDriveType(string rootPath); }\'',
+    '$null = Add-Type -TypeDefinition $source',
+    '$bits = [AllusionNativeDrives]::GetLogicalDrives()',
+    '$drives = @(); for ($index = 0; $index -lt 26; $index++) { if ($bits -band (1 -shl $index)) { $path = ([char](65 + $index)).ToString() + ":\\\\"; $drives += [pscustomobject]@{ Path=$path; Type=[AllusionNativeDrives]::GetDriveType($path) } } }',
+    'ConvertTo-Json -InputObject $drives -Compress',
+  ].join('; ');
+
+  try {
+    const stdout = await new Promise<string>((resolve, reject) => {
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', psScript],
+        { windowsHide: true, timeout: 3000, maxBuffer: 64 * 1024 },
+        (error, output) => (error ? reject(error) : resolve(output)),
+      );
+    });
+    const parsed = JSON.parse(stdout.trim() || '[]');
+    const drives: Array<{ Path: string; Type: number }> = Array.isArray(parsed)
+      ? parsed
+      : parsed
+        ? [parsed]
+        : [];
+    explorerRemoteDriveLetters.clear();
+    return drives
+      .filter((drive) => typeof drive.Path === 'string' && drive.Path.length > 0)
+      .map((drive) => {
+        const letter = drive.Path.slice(0, 1).toUpperCase();
+        if (drive.Type === 4) explorerRemoteDriveLetters.add(letter);
+        return { name: drive.Path, path: drive.Path, isDirectory: true };
+      });
+  } catch (error) {
+    console.warn('Could not enumerate Windows drive roots for Explorer', error);
+    return [];
+  }
+};
 
 // Keep application data together in a predictable location.
 // - Development: Data beside the project files.
@@ -870,6 +973,133 @@ MainMessenger.onMessageBox(dialog);
 MainMessenger.onMessageBoxSync(dialog);
 
 MainMessenger.onGetPath((path) => app.getPath(path));
+
+MainMessenger.onExplorerReadDirectory(async (absolutePath, _forceRefresh = false, requestStartedAt = performance.now()) => {
+  if (absolutePath === '::allusion-explorer-computer::') {
+    const startedAt = performance.now();
+    const roots = await getExplorerDriveRoots();
+    recordPerf('explorer.computerDrives', performance.now() - startedAt);
+    return roots;
+  }
+  if (typeof absolutePath !== 'string' || absolutePath.length === 0 || !path.isAbsolute(absolutePath)) {
+    throw new Error('Explorer requires an absolute directory path.');
+  }
+
+  const readStartedAt = performance.now();
+  const entries = await readExplorerDirents(absolutePath).catch((error) => {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EPERM' || code === 'EACCES') {
+      recordPerfEvent('explorer.read', 'permissionSkips');
+      return [] as import('fs').Dirent[];
+    }
+    throw error;
+  });
+  recordPerf('explorer.directoryRead', performance.now() - readStartedAt, {
+    thresholdMs: 1000,
+    detail: `path=${absolutePath} entries=${entries.length} queueWaitMs=${(readStartedAt - requestStartedAt).toFixed(1)}`,
+  });
+
+  const sortStartedAt = performance.now();
+  const result = entries
+    .filter((entry) => (entry.isDirectory() || entry.isFile()) &&
+      !(entry.isDirectory() && EXPLORER_IGNORED_DIRECTORIES.has(entry.name.toLocaleLowerCase())))
+    .map((entry) => ({
+      name: entry.name,
+      path: path.join(absolutePath, entry.name),
+      isDirectory: entry.isDirectory(),
+    }))
+    .sort((a, b) => {
+      if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+    });
+  recordPerf('explorer.sort', performance.now() - sortStartedAt);
+  return result;
+});
+
+MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender, scanRequestStartedAt) => {
+  const scanStartedAt = performance.now();
+  if (recursive) activeRecursiveExplorerPaths.add(selectedPath);
+  const queue: string[] = [selectedPath];
+  const visited = new Set<string>();
+  const chunk: string[] = [];
+  let scannedDirectories = 0;
+  let scannedFiles = 0;
+  let skippedPermissionErrors = 0;
+  let failedDirectories = 0;
+  const normalizeKey = (value: string) =>
+    process.platform === 'win32' ? value.toLocaleLowerCase() : value;
+  visited.add(normalizeKey(selectedPath));
+
+  const flushChunk = () => {
+    if (chunk.length && !MainMessenger.isExplorerScanCancelled(scanId)) {
+      MainMessenger.sendExplorerScanChunk(sender, { scanId, paths: chunk.splice(0, chunk.length) });
+    }
+  };
+
+  const worker = async () => {
+    while (queue.length && !MainMessenger.isExplorerScanCancelled(scanId)) {
+      const directory = queue.pop();
+      if (!directory) continue;
+      let entries: import('fs').Dirent[];
+      try {
+        entries = await readExplorerDirents(directory);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === 'EPERM' || code === 'EACCES') {
+          skippedPermissionErrors++;
+          recordPerfEvent('explorer.scan', 'permissionSkips');
+          continue;
+        }
+        if (isRemoteExplorerPath(directory) && /did not respond within/i.test(String(error))) {
+          failedDirectories++;
+          continue;
+        }
+        throw error;
+      }
+      scannedDirectories++;
+      for (const entry of entries) {
+        if (MainMessenger.isExplorerScanCancelled(scanId)) break;
+        if (entry.isDirectory()) {
+          if (!recursive || EXPLORER_IGNORED_DIRECTORIES.has(entry.name.toLocaleLowerCase())) continue;
+          const childPath = path.join(directory, entry.name);
+          const key = normalizeKey(childPath);
+          if (!visited.has(key)) {
+            visited.add(key);
+            queue.push(childPath);
+          }
+        } else if (entry.isFile()) {
+          chunk.push(path.join(directory, entry.name));
+          scannedFiles++;
+          if (chunk.length >= EXPLORER_CHUNK_SIZE) flushChunk();
+        }
+      }
+    }
+  };
+
+  try {
+    if (typeof selectedPath !== 'string' || !path.isAbsolute(selectedPath)) {
+      throw new Error('Explorer scan requires an absolute directory path.');
+    }
+    const workerCount = recursive && !isRemoteExplorerPath(selectedPath) ? 4 : 1;
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    flushChunk();
+    if (!MainMessenger.isExplorerScanCancelled(scanId)) {
+      recordPerf('explorer.scanTotal', performance.now() - scanStartedAt);
+      writePerfLine(`[perf] explorer.scan path=${selectedPath} recursive=${recursive} directories=${scannedDirectories} files=${scannedFiles} permissionSkips=${skippedPermissionErrors} failedDirectories=${failedDirectories} totalMs=${(performance.now() - scanStartedAt).toFixed(1)} requestWaitMs=${(scanStartedAt - scanRequestStartedAt).toFixed(1)}`);
+      MainMessenger.sendExplorerScanChunk(sender, { scanId, done: true });
+    }
+  } catch (error) {
+    MainMessenger.sendExplorerScanChunk(sender, {
+      scanId,
+      done: true,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  } finally {
+    activeRecursiveExplorerPaths.delete(selectedPath);
+    MainMessenger.finishExplorerScan(scanId);
+  }
+});
+
 
 MainMessenger.onTrashFile((absolutePath) => shell.trashItem(absolutePath));
 
