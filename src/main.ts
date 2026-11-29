@@ -1020,6 +1020,8 @@ MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender
   const scanStartedAt = performance.now();
   if (recursive) activeRecursiveExplorerPaths.add(selectedPath);
   const queue: string[] = [selectedPath];
+  let queueIndex = 0;
+  let activeWorkers = 0;
   const visited = new Set<string>();
   const chunk: string[] = [];
   let scannedDirectories = 0;
@@ -1037,41 +1039,53 @@ MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender
   };
 
   const worker = async () => {
-    while (queue.length && !MainMessenger.isExplorerScanCancelled(scanId)) {
-      const directory = queue.pop();
-      if (!directory) continue;
-      let entries: import('fs').Dirent[];
-      try {
-        entries = await readExplorerDirents(directory);
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code === 'EPERM' || code === 'EACCES') {
-          skippedPermissionErrors++;
-          recordPerfEvent('explorer.scan', 'permissionSkips');
-          continue;
-        }
-        if (isRemoteExplorerPath(directory) && /did not respond within/i.test(String(error))) {
-          failedDirectories++;
-          continue;
-        }
-        throw error;
+    while (!MainMessenger.isExplorerScanCancelled(scanId)) {
+      const directory = queue[queueIndex++];
+      if (!directory) {
+        // Another worker may still be reading a directory and enqueueing children.
+        if (activeWorkers === 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        continue;
       }
-      scannedDirectories++;
-      for (const entry of entries) {
-        if (MainMessenger.isExplorerScanCancelled(scanId)) break;
-        if (entry.isDirectory()) {
-          if (!recursive || EXPLORER_IGNORED_DIRECTORIES.has(entry.name.toLocaleLowerCase())) continue;
-          const childPath = path.join(directory, entry.name);
-          const key = normalizeKey(childPath);
-          if (!visited.has(key)) {
-            visited.add(key);
-            queue.push(childPath);
+
+      activeWorkers++;
+      try {
+        let entries: import('fs').Dirent[];
+        try {
+          entries = await readExplorerDirents(directory);
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          if (code === 'EPERM' || code === 'EACCES') {
+            skippedPermissionErrors++;
+            recordPerfEvent('explorer.scan', 'permissionSkips');
+            continue;
           }
-        } else if (entry.isFile()) {
-          chunk.push(path.join(directory, entry.name));
-          scannedFiles++;
-          if (chunk.length >= EXPLORER_CHUNK_SIZE) flushChunk();
+          if (isRemoteExplorerPath(directory) && /did not respond within/i.test(String(error))) {
+            failedDirectories++;
+            continue;
+          }
+          throw error;
         }
+
+        scannedDirectories++;
+        for (const entry of entries) {
+          if (MainMessenger.isExplorerScanCancelled(scanId)) break;
+          if (entry.isDirectory()) {
+            if (!recursive || EXPLORER_IGNORED_DIRECTORIES.has(entry.name.toLocaleLowerCase())) continue;
+            const childPath = path.join(directory, entry.name);
+            const key = normalizeKey(childPath);
+            if (!visited.has(key)) {
+              visited.add(key);
+              queue.push(childPath);
+            }
+          } else if (entry.isFile()) {
+            chunk.push(path.join(directory, entry.name));
+            scannedFiles++;
+            if (chunk.length >= EXPLORER_CHUNK_SIZE) flushChunk();
+          }
+        }
+      } finally {
+        activeWorkers--;
       }
     }
   };
