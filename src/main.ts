@@ -27,14 +27,48 @@ import { TagDTO, ROOT_TAG_ID } from './api/tag';
 import { MainMessenger } from './ipc/main';
 import { WindowSystemButtonPress } from './ipc/messages';
 
-// Keep the existing Allusion data location when changing the visible product name.
-// Portable builds are handled separately by PORTABLE_EXECUTABLE_DIR.
-const portablePath = process.env.PORTABLE_EXECUTABLE_DIR as string;
-if (portablePath) {
-  app.setPath('userData', path.join(portablePath, 'Allusion'));
-} else {
-  app.setPath('userData', path.join(app.getPath('appData'), 'Allusion'));
+// Keep application data together in a predictable location.
+// - Development: Data beside the project files.
+// - Portable build: Data beside the executable.
+// - Installed build: preserve the existing per-user Allusion data directory.
+const portablePath = process.env.PORTABLE_EXECUTABLE_DIR as string | undefined;
+const legacyUserDataPath = portablePath
+  ? path.join(portablePath, 'Allusion')
+  : path.join(app.getPath('appData'), 'Allusion');
+const targetUserDataPath = portablePath
+  ? path.join(portablePath, 'Data')
+  : IS_DEV
+    ? path.join(app.getAppPath(), 'Data')
+    : legacyUserDataPath;
+
+let userDataPath = targetUserDataPath;
+const targetDataDirectoryIsEmpty =
+  fse.pathExistsSync(targetUserDataPath) &&
+  fse.statSync(targetUserDataPath).isDirectory() &&
+  fse.readdirSync(targetUserDataPath).length === 0;
+if (
+  targetUserDataPath !== legacyUserDataPath &&
+  (!fse.pathExistsSync(targetUserDataPath) || targetDataDirectoryIsEmpty)
+) {
+  try {
+    if (fse.pathExistsSync(legacyUserDataPath)) {
+      console.info('Migrating existing Allusion data to:', targetUserDataPath);
+      fse.copySync(legacyUserDataPath, targetUserDataPath);
+    }
+  } catch (error) {
+    // Never start with a new empty database if the existing data could not be copied.
+    console.error('Could not migrate existing Allusion data. Keeping the legacy data path.', error);
+    try {
+      fse.removeSync(targetUserDataPath);
+    } catch (cleanupError) {
+      console.error('Could not remove incomplete Data directory', cleanupError);
+    }
+    userDataPath = legacyUserDataPath;
+  }
 }
+
+app.setPath('userData', userDataPath);
+app.setPath('sessionData', userDataPath);
 
 const basePath = app.getPath('userData');
 const preferencesFilePath = path.join(basePath, 'preferences.json');
