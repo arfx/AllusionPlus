@@ -182,6 +182,7 @@ type PersistentPreferenceFields =
   | 'outlinerWidth'
   | 'outlinerExpansion'
   | 'outlinerHeights'
+  | 'explorerIncludeSubfolders'
   | 'slideInspectorWidth'
   | 'overviewInspectorWidth'
   | 'recentlyUsedTagsMaxLength'
@@ -228,8 +229,10 @@ class UiStore {
   @observable isSlideMode: boolean = false;
   @observable isFullScreen: boolean = false;
   @observable outlinerWidth: number = UiStore.MIN_OUTLINER_WIDTH;
-  readonly outlinerExpansion = observable<boolean>([true, true, true, true]);
-  readonly outlinerHeights = observable<number>([200, 200, 200, 200]);
+  readonly outlinerExpansion = observable<boolean>([true, true, true, true, true]);
+  readonly outlinerHeights = observable<number>([200, 200, 200, 200, 200]);
+  @observable explorerCurrentDirectory: string = '';
+  @observable explorerIncludeSubfolders: boolean = false;
   @observable slideInspectorWidth: number = UiStore.MIN_INSPECTOR_WIDTH;
   @observable overviewInspectorWidth: number = UiStore.MIN_INSPECTOR_WIDTH;
   /** Whether to show the tags on images in the content view */
@@ -1663,11 +1666,23 @@ class UiStore {
   }
 
   @action.bound setOutlinerExpansion(newVal: boolean[]): void {
-    this.outlinerExpansion.replace(newVal);
+    this.outlinerExpansion.replace(
+      Array.from({ length: 5 }, (_, index) => newVal[index] ?? true),
+    );
+  }
+
+  @action.bound setExplorerCurrentDirectory(directory: string): void {
+    this.explorerCurrentDirectory = directory;
+  }
+
+  @action.bound setExplorerIncludeSubfolders(value: boolean): void {
+    this.explorerIncludeSubfolders = value;
   }
 
   @action.bound setOutlinerHeights(newVal: number[]): void {
-    this.outlinerHeights.replace(newVal);
+    this.outlinerHeights.replace(
+      Array.from({ length: 5 }, (_, index) => newVal[index] ?? 200),
+    );
   }
 
   @action.bound replaceBulkAutoRemoveStrings(newVal: string[]): void {
@@ -1829,6 +1844,7 @@ class UiStore {
         if (prefs.outlinerHeights) {
           this.setOutlinerHeights(prefs.outlinerHeights);
         }
+        this.setExplorerIncludeSubfolders(Boolean(prefs.explorerIncludeSubfolders ?? false));
 
         if (prefs.bulkAutoRemoveStrings) {
           this.replaceBulkAutoRemoveStrings(prefs.bulkAutoRemoveStrings);
@@ -1948,6 +1964,7 @@ class UiStore {
       isThumbnailResolutionOverlayEnabled: this.isThumbnailResolutionOverlayEnabled,
       outlinerExpansion: this.outlinerExpansion.slice(),
       outlinerHeights: this.outlinerHeights.slice(),
+      explorerIncludeSubfolders: this.explorerIncludeSubfolders,
       autoDisableBulkTagNames: this.autoDisableBulkTagNames.slice(),
       bulkAutoRemoveStrings: this.bulkAutoRemoveStrings.slice(),
       outlinerWidth: this.outlinerWidth,
