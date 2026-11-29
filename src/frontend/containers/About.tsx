@@ -17,6 +17,7 @@ const About = observer(() => {
     <PopupWindow onClose={uiStore.closeAbout} windowName="about" closeOnEscape>
       <div id="about" className="light">
         <img src={Logo_About} alt="Logo" />
+        <h2>Allusion Extended</h2>
         <small>
           Version <strong>{RendererMessenger.getVersion()}</strong>
         </small>
