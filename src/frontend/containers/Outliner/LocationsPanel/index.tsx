@@ -11,6 +11,7 @@ import { Callout } from 'widgets/notifications';
 import { Toolbar, ToolbarButton } from 'widgets/toolbar';
 import { ITreeItem, createBranchOnKeyDown } from 'widgets/tree';
 import { RendererMessenger } from '../../../../ipc/renderer';
+import { EXPLORER_ADD_LOCATION } from '../ExplorerPanel';
 import { LocationRemoval, SubLocationExclusion } from '../../../components/RemovalAlert';
 import { AppToaster } from '../../../components/Toaster';
 import DropContext from '../../../contexts/DropContext';
@@ -607,6 +608,39 @@ const LocationsPanel = observer((props: Partial<MultiSplitPaneProps>) => {
   const [deletableLocation, setDeletableLocation] = useState<ClientLocation>();
   const [excludableSubLocation, setExcludableSubLocation] = useState<ClientSubLocation>();
   const [locationToEdit, setLocationToEdit] = useState<ClientLocation | ClientSubLocation>();
+
+  const addLocationPath = useCallback(async (path: string) => {
+    const existingDir = locationStore.exists((dir) => path === dir.path);
+    if (existingDir) {
+      AppToaster.show({ message: 'This folder has already been added as a location.', timeout: 5000 });
+      return;
+    }
+    const addSeparator = (value: string) => value.endsWith(SysPath.sep) ? value : value + SysPath.sep;
+    if (locationStore.exists((dir) => path.startsWith(addSeparator(dir.path)))) {
+      AppToaster.show({ message: 'You cannot add a location that is a sub-folder of an existing location.', timeout: 5000 });
+      return;
+    }
+    if (locationStore.exists((dir) => dir.path.startsWith(addSeparator(path)))) {
+      AppToaster.show({ message: 'You cannot add a location that is a parent-folder of an existing location.', timeout: 5000 });
+      return;
+    }
+    try {
+      const location = await locationStore.create(path);
+      setCreatableLocation(location);
+    } catch (error) {
+      console.error('Could not create Library Location from Explorer folder', path, error);
+      AppToaster.show({ message: 'Could not add this folder as a location.', timeout: 5000 });
+    }
+  }, [locationStore]);
+
+  useEffect(() => {
+    const handleAddFromExplorer = (event: Event) => {
+      const path = (event as CustomEvent<{ path?: string }>).detail?.path;
+      if (path) void addLocationPath(path);
+    };
+    window.addEventListener(EXPLORER_ADD_LOCATION, handleAddFromExplorer);
+    return () => window.removeEventListener(EXPLORER_ADD_LOCATION, handleAddFromExplorer);
+  }, [addLocationPath]);
 
   // TODO: Offer option to replace child location(s) with the parent loc, so no data of imported images is lost
   const handleChooseWatchedDir = useCallback(async () => {
