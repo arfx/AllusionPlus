@@ -290,12 +290,9 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
       }
 
       const entries = await readDirectory(entry.path, entry.path === EXPLORER_COMPUTER_ROOT);
-      const hasSubfolders = entries.some((item) => item.isDirectory);
-      // readDirectory owns the complete loading/error state. Do not overwrite
-      // its error result with an apparently successful empty directory.
-      if (hasSubfolders) {
-        setExpandedPaths((previous) => new Set(previous).add(entry.path));
-      }
+      // Expand even on errors so the tree can show the retry/error message.
+      // Empty folders will naturally lose their expand affordance afterwards.
+      setExpandedPaths((previous) => new Set(previous).add(entry.path));
     },
     [expandedPaths, readDirectory],
   );
