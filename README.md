@@ -90,6 +90,16 @@ These are development goals, not a claim that every item is already implemented.
 
 Download available builds from the [GitHub Releases](https://github.com/arfx/AllusionPlus/releases) page.
 
+## Data storage
+
+Application data is stored separately from the application files:
+
+- **Development:** `Data/` in the project directory.
+- **Portable Windows build:** `Data/` beside the portable executable.
+- **Installed build:** the existing per-user application-data location is retained for compatibility.
+
+When switching an existing development or portable setup to the new layout, the application copies the previous Allusion data directory into `Data/` if the new directory does not already exist. The old directory is left untouched as a fallback. The database keeps its internal name, `Allusion.sqlite`.
+
 ## Development
 
 ### Requirements
