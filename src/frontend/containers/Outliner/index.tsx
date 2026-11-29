@@ -4,6 +4,7 @@ import React from 'react';
 import MultiSplit from 'widgets/MultiSplit';
 import { useStore } from '../../contexts/StoreContext';
 import LocationsPanel from './LocationsPanel';
+import ExplorerPanel from './ExplorerPanel';
 import SavedSearchesPanel from './SavedSearchesPanel';
 import TagsPanel, { OutlinerActionBar } from './TagsPanel';
 import FileEditorsPanel from './FileEditorsPanel';
@@ -30,6 +31,7 @@ const Outliner = () => {
           setHeights={uiStore.setOutlinerHeights}
         >
           <LocationsPanel />
+          <ExplorerPanel />
           <TagsPanel />
           <FileEditorsPanel />
           <SavedSearchesPanel />
