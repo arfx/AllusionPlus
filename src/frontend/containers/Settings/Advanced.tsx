@@ -57,7 +57,9 @@ export const Advanced = observer(() => {
       {/* <Switch checked={true} onChange={() => alert('Not supported yet')} label="Generate thumbnails" /> */}
       <Callout icon={IconSet.INFO}>
         By default thumbnails are stored in the{' '}
-        <ExternalLink url={defaultThumbnailDir}>temporary files directory</ExternalLink>.
+        <ExternalLink url={defaultThumbnailDir}>default thumbnail directory</ExternalLink>.
+        Development and portable builds use the application&apos;s Data folder; installed builds
+        retain the temporary-files location.
       </Callout>
       <div className="filepicker">
         <FileInput
