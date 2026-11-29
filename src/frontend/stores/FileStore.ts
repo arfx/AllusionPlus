@@ -1144,6 +1144,12 @@ class FileStore {
   }
 
   @action.bound async fetchAllFiles(): Promise<void> {
+    if (this.isExplorerMode) {
+      this.content = Content.All;
+      this.rootStore.uiStore.clearSearchCriteriaTree();
+      this.applyExplorerFiltersAndSort();
+      return;
+    }
     try {
       this.setContentAll();
       // Indicate a new fetch process
