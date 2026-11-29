@@ -351,9 +351,9 @@ async function initBackendOrWorker(
 }
 
 main()
-  .then(() => console.info('Successfully initialized Allusion!'))
+  .then(() => console.info('Successfully initialized Allusion Extended!'))
   .catch((err) => {
-    console.error('Could not initialize Allusion!', err);
+    console.error('Could not initialize Allusion Extended!', err);
     window.alert('An error has occurred, check the console for more details');
 
     // In dev mode, the console is already automatically opened: only open in non-dev mode here
