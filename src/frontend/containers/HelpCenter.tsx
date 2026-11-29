@@ -191,7 +191,7 @@ interface IPageData {
 
 const PAGE_DATA: () => IPageData[] = () => [
   {
-    title: 'About Allusion',
+    title: 'About Allusion Extended',
     icon: IconSet.LOGO,
     sections: [
       {
@@ -201,7 +201,7 @@ const PAGE_DATA: () => IPageData[] = () => [
             <img className="centered" src={Logo_About} alt="Logo" />
             <p>
               <strong>
-                Allusion is a tool designed to help artists organize their visual library. It is
+                Allusion Extended is a tool designed to help artists organize their visual library. It is
                 very common for creative people to use reference images throughout their projects.
               </strong>
             </p>
