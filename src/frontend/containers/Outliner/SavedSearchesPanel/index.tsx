@@ -169,6 +169,7 @@ const SearchItem = observer(
       (e: React.MouseEvent) => {
         // A normal saved search belongs to the managed library, not the
         // temporary Explorer result set.
+        uiStore.setExplorerCurrentDirectory('');
         fileStore.exitExplorerMode();
         runInAction(() => {
           if (!e.ctrlKey) {
