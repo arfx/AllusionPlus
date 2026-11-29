@@ -1,4 +1,5 @@
 import fse from 'fs-extra';
+import { thumbnailFormat } from 'common/config';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 //import { setTimeout as delay } from 'node:timers/promises';
 
@@ -14,9 +15,9 @@ import {
   PaginationDirection,
 } from '../../api/data-storage-search';
 import { FileDTO, IMG_EXTENSIONS_TYPE } from '../../api/file';
-import { ID } from '../../api/id';
+import { generateId, ID } from '../../api/id';
 import { AppToaster, IToastProps } from '../components/Toaster';
-import { ClientFile, mergeMovedFile } from '../entities/File';
+import { ClientFile, getMetaData, mergeMovedFile } from '../entities/File';
 import { ClientLocation } from '../entities/Location';
 import {
   ClientFileSearchCriteria,
@@ -36,6 +37,7 @@ import { InheritedTagsVisibilityModeType } from './UiStore';
 import { clamp } from 'common/core';
 import { RendererMessenger } from 'src/ipc/renderer';
 import { serializeDate } from 'src/backend/schemaTypes';
+import { recordPerf } from '../../../common/perf';
 
 export const FILE_STORAGE_KEY = 'Allusion_File';
 
@@ -79,6 +81,7 @@ const ContentLabels: Record<Content, string> = {
 };
 
 const CUSTOM_THUMBNAILS_STORAGE_KEY = 'custom-thumbnail-ids';
+const EXPLORER_TAGS_STORAGE_KEY = 'allusion-explorer-tags';
 
 class FileStore {
   static MIN_PAGINATION_SIZE = 250;
@@ -107,6 +110,9 @@ class FileStore {
   isTaggingWithService: boolean = false;
   /** The origin of the current files that are shown */
   @observable private content: Content = Content.All;
+  @observable isExplorerMode: boolean = false;
+  /** Temporary Explorer files are never registered in the library database. */
+  private explorerFiles: ClientFile[] = [];
   @observable orderDirection: OrderDirection = OrderDirection.Desc;
   @observable orderBy: OrderBy<FileDTO> = 'dateAdded';
   @observable isNaturalOrderingEnabled: boolean = false;
@@ -670,6 +676,7 @@ class FileStore {
   }
 
   @action private setContent(content: Content): void {
+    this.isExplorerMode = false;
     this.content = content;
     if (this.rootStore.uiStore.isSlideMode) {
       this.rootStore.uiStore.disableSlideMode();
@@ -954,6 +961,10 @@ class FileStore {
   }
 
   @action.bound async refetch(): Promise<void> {
+    if (this.isExplorerMode) {
+      this.applyExplorerFiltersAndSort();
+      return;
+    }
     if (this.showsAllContent) {
       return this.fetchAllFiles();
     } else if (this.showsUntaggedContent) {
@@ -1211,6 +1222,11 @@ class FileStore {
 
   @action.bound async fetchFilesByQuery(): Promise<void> {
     const { uiStore } = this.rootStore;
+    if (this.isExplorerMode) {
+      this.content = Content.Query;
+      this.applyExplorerFiltersAndSort();
+      return;
+    }
     if (uiStore.searchRootGroup.children.length === 0) {
       return this.fetchAllFiles();
     }
@@ -1271,11 +1287,213 @@ class FileStore {
     this.numUntaggedFiles--;
   }
 
+  @action.bound async setExplorerFiles(
+    paths: string[],
+    append = false,
+    existingTaskId?: number,
+  ): Promise<number> {
+    const startedAt = performance.now();
+    let statCount = 0;
+    let statTotalMs = 0;
+    let statMaxMs = 0;
+    this.isExplorerMode = true;
+    const taskId = existingTaskId ?? await this.newFetchTaskId();
+    const preparedFiles = await promiseAllLimit(
+      paths.map(
+        (absolutePath) => async (): Promise<ClientFile | undefined> => {
+          if (taskId !== this.fetchTaskIdPair[0]) return undefined;
+          try {
+            const statStartedAt = performance.now();
+            const stats = await fse.stat(absolutePath);
+            const statDurationMs = performance.now() - statStartedAt;
+            statCount++;
+            statTotalMs += statDurationMs;
+            statMaxMs = Math.max(statMaxMs, statDurationMs);
+            recordPerf('explorer.stat', statDurationMs);
+            if (!stats.isFile()) return undefined;
+            const fileStats = {
+              absolutePath,
+              dateCreated: stats.birthtime,
+              dateModified: stats.mtime,
+              size: Number(stats.size),
+              ino: stats.ino.toString(),
+            };
+            const metadata = await getMetaData(fileStats, this.rootStore.imageLoader);
+            const now = new Date();
+            const fileDTO: FileDTO = {
+              id: generateId(),
+              ino: fileStats.ino,
+              locationId: '',
+              relativePath: absolutePath,
+              absolutePath,
+              tags: this.getExplorerTags(absolutePath),
+              tagSorting: 'insertion',
+              extraProperties: {},
+              dateAdded: now,
+              dateModified: now,
+              dateModifiedOS: stats.mtime,
+              dateLastIndexed: now,
+              name: metadata.name,
+              extension: metadata.extension,
+              size: metadata.size,
+              width: metadata.width || 100,
+              height: metadata.height || 100,
+              dateCreated: metadata.dateCreated,
+            };
+            const file = new ClientFile(this, fileDTO, {
+              absolutePath,
+              autoSave: false,
+              onChange: (changedFile) => this.saveExplorerTags(absolutePath, changedFile.tags),
+            });
+            const thumbnailPath = getThumbnailPath(
+              absolutePath,
+              this.rootStore.uiStore.thumbnailDirectory,
+              `${thumbnailFormat}-v2`,
+            );
+            file.setThumbnailPath(thumbnailPath);
+            return file;
+          } catch (error) {
+            console.warn('Could not prepare Explorer file for gallery', absolutePath, error);
+            return undefined;
+          }
+        },
+      ),
+      8,
+    );
+    const files = preparedFiles.filter((file): file is ClientFile => file !== undefined);
+    if (taskId !== this.fetchTaskIdPair[0]) {
+      files.forEach((file) => file.dispose());
+      return taskId;
+    }
+    runInAction(() => {
+      if (!append) this.clearFileList();
+      this.explorerFiles = append ? [...this.explorerFiles, ...files] : files;
+      // Keep streamed batches cheap: do not repeatedly sort the entire growing
+      // result set. The scan finalizes once all chunks have been prepared.
+      this.replaceFileList(this.explorerFiles);
+      this.numFilteredFiles = this.explorerFiles.length;
+      this.fileListLastRefetch = new Date();
+    });
+    if (!append) this.rootStore.uiStore.clearFileSelection();
+    recordPerf('explorer.prepare', performance.now() - startedAt);
+    return taskId;
+  }
+
+  /** Apply current filters and sort once after the final streamed scan batch. */
+  @action.bound finishExplorerScan(): void {
+    if (this.isExplorerMode) this.applyExplorerFiltersAndSort();
+  }
+
+  /** Leaves the temporary Explorer view before switching to a watched Location search. */
+  @action.bound exitExplorerMode(): void {
+    if (!this.isExplorerMode) return;
+    const visibleFiles = new Set(this.fileList.filter((file): file is ClientFile => !!file));
+    this.explorerFiles.forEach((file) => {
+      if (!visibleFiles.has(file)) file.dispose();
+    });
+    this.explorerFiles = [];
+    this.isExplorerMode = false;
+  }
+
+  /** Applies the existing search criteria and sort settings to the in-memory Explorer files. */
+  @action private applyExplorerFiltersAndSort(): void {
+    const { uiStore, tagStore, extraPropertyStore } = this.rootStore;
+    const criteria = uiStore.searchRootGroup.children;
+    let files = this.explorerFiles.filter((file) => {
+      const matches = criteria.map((criterion) => {
+        if (criterion instanceof ClientStringSearchCriteria) {
+          const value = String(
+            criterion.key === 'name'
+              ? file.name
+              : criterion.key === 'absolutePath'
+              ? file.absolutePath
+              : criterion.key === 'extension'
+              ? file.extension
+              : '',
+          );
+          const query = criterion.value;
+          // Path searches should behave like Everything: case-insensitive and
+          // tolerant of slash direction, including paths inside scanned subfolders.
+          const isPathSearch = criterion.key === 'absolutePath';
+          const ignoreCase =
+            isPathSearch || criterion.operator.toLowerCase().includes('ignorecase');
+          const normalize = (text: string) =>
+            isPathSearch ? text.replace(/\\/g, '/').toLocaleLowerCase() : text.toLocaleLowerCase();
+          const left = ignoreCase ? normalize(value) : value;
+          const right = ignoreCase ? normalize(query) : query;
+          switch (criterion.operator) {
+            case 'equals':
+            case 'equalsIgnoreCase':
+              return left === right;
+            case 'notEqual':
+              return left !== right;
+            case 'startsWith':
+            case 'startsWithIgnoreCase':
+              return left.startsWith(right);
+            case 'notStartsWith':
+              return !left.startsWith(right);
+            case 'notContains':
+              return !left.includes(right);
+            case 'contains':
+            default:
+              return left.includes(right);
+          }
+        }
+        if (criterion instanceof ClientTagSearchCriteria) {
+          const tag = criterion.value ? tagStore.get(criterion.value) : undefined;
+          const matches = tag
+            ? Array.from(file.tags).some((fileTag) =>
+                criterion.operator.toLowerCase().includes('recursively')
+                  ? Array.from(tag.getImpliedSubTree()).includes(fileTag)
+                  : fileTag === tag,
+              )
+            : file.tags.size === 0;
+          return criterion.operator.toLowerCase().includes('not') ? !matches : matches;
+        }
+        return true;
+      });
+      return criteria.length === 0 || (uiStore.searchRootGroup.conjunction === 'or' ? matches.some(Boolean) : matches.every(Boolean));
+    });
+
+    const direction = this.orderDirection === OrderDirection.Asc ? 1 : -1;
+    const property = this.orderBy;
+    if (property === 'random') {
+      files = files.slice().sort(() => Math.random() - 0.5);
+    } else files = files.slice().sort((a, b) => {
+      let av: unknown;
+      let bv: unknown;
+      if (property === 'extraProperty') {
+        const ep = extraPropertyStore.get(this.orderByExtraProperty);
+        av = ep ? a.extraProperties.get(ep) : undefined;
+        bv = ep ? b.extraProperties.get(ep) : undefined;
+      } else if (property === 'tagGroup') {
+        av = Array.from(a.tags).map((tag) => tag.name).sort().join('|');
+        bv = Array.from(b.tags).map((tag) => tag.name).sort().join('|');
+      } else {
+        av = a[property];
+        bv = b[property];
+      }
+      if (av instanceof Date) av = av.getTime();
+      if (bv instanceof Date) bv = bv.getTime();
+      if (av === bv) return a.name.localeCompare(b.name, undefined, { numeric: true });
+      if (av === undefined || av === null) return 1;
+      if (bv === undefined || bv === null) return -1;
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * direction;
+      return String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' }) * direction;
+    });
+    this.replaceFileList(files);
+    this.numFilteredFiles = files.length;
+    this.fileListLastRefetch = new Date();
+  }
+
   // Removes all items from fileList
   @action.bound clearFileList(): void {
-    for (const file of this.fileList) {
+    const filesToDispose = new Set([...this.fileList, ...this.explorerFiles]);
+    for (const file of filesToDispose) {
       file?.dispose();
     }
+    this.explorerFiles = [];
+    this.isExplorerMode = false;
     this.numLoadedFiles = 0;
     this.fileDimensions.clear();
     this.fileList.clear();
@@ -1322,6 +1540,26 @@ class FileStore {
   addRecentlyUsedTag(tag: ClientTag): void {
     this.rootStore.uiStore.addRecentlyUsedTag(tag);
     this.rootStore.tagStore.setFileCountDirty(tag);
+  }
+
+  getExplorerTags(path: string): string[] {
+    try {
+      const stored = JSON.parse(localStorage.getItem(EXPLORER_TAGS_STORAGE_KEY) || '{}') as Record<string, string[]>;
+      return Array.isArray(stored[path]) ? stored[path] : [];
+    } catch {
+      return [];
+    }
+  }
+
+  saveExplorerTags(path: string, tagIds: string[]): void {
+    try {
+      const stored = JSON.parse(localStorage.getItem(EXPLORER_TAGS_STORAGE_KEY) || '{}') as Record<string, string[]>;
+      if (tagIds.length > 0) stored[path] = tagIds;
+      else delete stored[path];
+      localStorage.setItem(EXPLORER_TAGS_STORAGE_KEY, JSON.stringify(stored));
+    } catch (error) {
+      console.error('Could not persist Explorer tags', path, error);
+    }
   }
 
   getExtraProperties(
