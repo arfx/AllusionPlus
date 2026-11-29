@@ -1293,9 +1293,6 @@ class FileStore {
     existingTaskId?: number,
   ): Promise<number> {
     const startedAt = performance.now();
-    let statCount = 0;
-    let statTotalMs = 0;
-    let statMaxMs = 0;
     this.isExplorerMode = true;
     const taskId = existingTaskId ?? await this.newFetchTaskId();
     const preparedFiles = await promiseAllLimit(
@@ -1306,9 +1303,6 @@ class FileStore {
             const statStartedAt = performance.now();
             const stats = await fse.stat(absolutePath);
             const statDurationMs = performance.now() - statStartedAt;
-            statCount++;
-            statTotalMs += statDurationMs;
-            statMaxMs = Math.max(statMaxMs, statDurationMs);
             recordPerf('explorer.stat', statDurationMs);
             if (!stats.isFile()) return undefined;
             const fileStats = {
@@ -1367,6 +1361,7 @@ class FileStore {
     }
     runInAction(() => {
       if (!append) this.clearFileList();
+      this.isExplorerMode = true;
       this.explorerFiles = append ? [...this.explorerFiles, ...files] : files;
       // Keep streamed batches cheap: do not repeatedly sort the entire growing
       // result set. The scan finalizes once all chunks have been prepared.
