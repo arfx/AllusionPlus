@@ -77,7 +77,11 @@ export class ClientFile {
   // Is undefined until existence check has been completed
   @observable isBroken?: boolean;
 
-  constructor(store: FileStore, fileProps: FileDTO) {
+  constructor(
+    store: FileStore,
+    fileProps: FileDTO,
+    options: { absolutePath?: string; autoSave?: boolean; onChange?: (file: FileDTO) => void } = {},
+  ) {
     this.store = store;
 
     this.ino = fileProps.ino;
@@ -96,8 +100,7 @@ export class ClientFile {
     this.extension = fileProps.extension;
     this.tagSorting = fileProps.tagSorting;
 
-    const location = store.getLocation(this.locationId);
-    this.absolutePath = Path.join(location.path, this.relativePath);
+    this.absolutePath = options.absolutePath ?? Path.join(store.getLocation(this.locationId).path, this.relativePath);
 
     const base = Path.basename(this.relativePath);
     this.filename = base.slice(0, base.lastIndexOf('.'));
