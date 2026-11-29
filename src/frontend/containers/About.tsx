@@ -22,8 +22,8 @@ const About = observer(() => {
           Version <strong>{RendererMessenger.getVersion()}</strong>
         </small>
         <p>
-          This application was made by a small team of individuals who gathered due to common
-          interest in art, design and software.
+          Allusion Extended is a community-maintained continuation of the original Allusion
+          project, built on its work and focused on improving visual-library workflows.
           <br />
           It&apos;s completely <b>free and open source</b>! Find out more at
         </p>
