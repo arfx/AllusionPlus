@@ -12,6 +12,8 @@ import { Toolbar, ToolbarButton } from 'widgets/toolbar';
 import { ITreeItem, createBranchOnKeyDown } from 'widgets/tree';
 import { RendererMessenger } from '../../../../ipc/renderer';
 import { EXPLORER_ADD_LOCATION } from '../ExplorerPanel';
+
+const EXPLORER_FOLDER_DRAG_TYPE = 'application/x-allusion-explorer-folder';
 import { LocationRemoval, SubLocationExclusion } from '../../../components/RemovalAlert';
 import { AppToaster } from '../../../components/Toaster';
 import DropContext from '../../../contexts/DropContext';
@@ -650,6 +652,21 @@ const LocationsPanel = observer((props: Partial<MultiSplitPaneProps>) => {
     return () => window.removeEventListener(EXPLORER_ADD_LOCATION, handleAddFromExplorer);
   }, [addLocationPath]);
 
+  const handleExplorerFolderDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (event.dataTransfer.types.includes(EXPLORER_FOLDER_DRAG_TYPE)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    }
+  }, []);
+
+  const handleExplorerFolderDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes(EXPLORER_FOLDER_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const path = event.dataTransfer.getData(EXPLORER_FOLDER_DRAG_TYPE);
+    if (path) void addLocationPath(path);
+  }, [addLocationPath]);
+
   // TODO: Offer option to replace child location(s) with the parent loc, so no data of imported images is lost
   const handleChooseWatchedDir = useCallback(async () => {
     let path: string;
@@ -737,6 +754,8 @@ const LocationsPanel = observer((props: Partial<MultiSplitPaneProps>) => {
         </Toolbar>
       }
       {...props}
+      onDragOverCapture={handleExplorerFolderDragOver}
+      onDropCapture={handleExplorerFolderDrop}
     >
       <LocationsTree
         onDelete={setDeletableLocation}
