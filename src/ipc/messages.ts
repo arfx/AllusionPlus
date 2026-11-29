@@ -30,6 +30,23 @@ export const OPEN_DIALOG = 'OPEN_DIALOG';
 export const MESSAGE_BOX = 'MESSAGE_BOX';
 export const MESSAGE_BOX_SYNC = 'MESSAGE_BOX_SYNC';
 export const GET_PATH = 'GET_PATH';
+export const EXPLORER_READ_DIRECTORY = 'EXPLORER_READ_DIRECTORY';
+export type ExplorerReadDirectoryRequest = { requestId: string; absolutePath: string; forceRefresh?: boolean };
+export type ExplorerReadDirectoryResponse = {
+  requestId: string;
+  absolutePath: string;
+  entries: ExplorerDirectoryEntry[];
+};
+export const EXPLORER_SCAN_FILES = 'EXPLORER_SCAN_FILES';
+export const EXPLORER_SCAN_CHUNK = 'EXPLORER_SCAN_CHUNK';
+export const EXPLORER_CANCEL_SCAN = 'EXPLORER_CANCEL_SCAN';
+export type ExplorerScanChunk = { scanId: number; paths?: string[]; done?: boolean; error?: string };
+export const EXPLORER_COMPUTER_ROOT = '::allusion-explorer-computer::';
+export type ExplorerDirectoryEntry = {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+};
 export const TRASH_FILE = 'TRASH_FILE';
 export const GET_QUICKLOOK_THUMBNAIL = 'GET_QUICKLOOK_THUMBNAIL';
 export const COPY_FILES_TO_CLIPBOARD = 'COPY_FILES_TO_CLIPBOARD';
