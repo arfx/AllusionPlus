@@ -1040,7 +1040,7 @@ MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender
 
   const worker = async () => {
     while (!MainMessenger.isExplorerScanCancelled(scanId)) {
-      const directory = queue[queueIndex++];
+      const directory = queueIndex < queue.length ? queue[queueIndex++] : undefined;
       if (!directory) {
         // Another worker may still be reading a directory and enqueueing children.
         if (activeWorkers === 0) return;
