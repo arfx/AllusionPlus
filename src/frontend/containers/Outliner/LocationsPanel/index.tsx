@@ -113,8 +113,10 @@ const getHandleClickCallback = (
   uiStore: UiStore,
   nodeData: ClientLocation | ClientSubLocation,
   existingSearchCrit: ClientFileSearchCriteria | undefined,
+  onExitExplorer: () => void,
 ) => {
   const handleClickExclude = (event: React.MouseEvent<HTMLElement, MouseEvent>) => {
+    onExitExplorer();
     const isAppendMode = event.ctrlKey || event.metaKey;
     const shouldExcludeSublocations = event.altKey;
     // Toggle criterias if already present
@@ -325,7 +327,7 @@ const LocationTreeContextMenu = observer(
 
 const SubLocation = observer((props: { nodeData: ClientSubLocation; treeData: ITreeData }) => {
   const { nodeData, treeData } = props;
-  const { uiStore } = useStore();
+  const { uiStore, fileStore } = useStore();
   const { expansion, setExpansion } = treeData;
   const show = useContextMenu();
   const handleContextMenu = useCallback(
@@ -350,8 +352,11 @@ const SubLocation = observer((props: { nodeData: ClientSubLocation; treeData: IT
   // const isSearched = Boolean(existingSearchCrit);
 
   const handleClick = useMemo(
-    () => getHandleClickCallback(uiStore, nodeData, existingSearchCrit),
-    [existingSearchCrit, nodeData, uiStore],
+    () => getHandleClickCallback(uiStore, nodeData, existingSearchCrit, () => {
+      uiStore.setExplorerCurrentDirectory('');
+      fileStore.exitExplorerMode();
+    }),
+    [existingSearchCrit, fileStore, nodeData, uiStore],
   );
 
   const { handleDragEnter, handleDragLeave, handleDrop } = useFileDropHandling(
@@ -391,7 +396,7 @@ const DnDHelper = createDragReorderHelper('locations-dnd-preview', DnDLocationTy
 
 const Location = observer(
   ({ nodeData, treeData }: { nodeData: ClientLocation; treeData: ITreeData }) => {
-    const { uiStore, locationStore } = useStore();
+    const { uiStore, locationStore, fileStore } = useStore();
     const { expansion, delete: onDelete, onEdit } = treeData;
     const show = useContextMenu();
     const handleContextMenu = useCallback(
@@ -416,8 +421,11 @@ const Location = observer(
     );
 
     const handleClick = useMemo(
-      () => getHandleClickCallback(uiStore, nodeData, existingSearchCrit),
-      [existingSearchCrit, nodeData, uiStore],
+      () => getHandleClickCallback(uiStore, nodeData, existingSearchCrit, () => {
+        uiStore.setExplorerCurrentDirectory('');
+        fileStore.exitExplorerMode();
+      }),
+      [existingSearchCrit, fileStore, nodeData, uiStore],
     );
 
     const fileDnD = useFileDropHandling(
