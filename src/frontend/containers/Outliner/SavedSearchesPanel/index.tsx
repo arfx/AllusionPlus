@@ -145,7 +145,7 @@ const DnDHelper = createDragReorderHelper('saved-searches-dnd-preview', DnDSearc
 const SearchItem = observer(
   ({ nodeData, treeData }: { nodeData: ClientFileSearchItem; treeData: ITreeData }) => {
     const rootStore = useStore();
-    const { uiStore, searchStore } = rootStore;
+    const { uiStore, searchStore, fileStore } = rootStore;
     const { edit: onEdit, duplicate: onDuplicate, delete: onDelete, replace: onReplace } = treeData;
     const show = useContextMenu();
     const handleContextMenu = useCallback(
@@ -167,6 +167,9 @@ const SearchItem = observer(
 
     const handleClick = useCallback(
       (e: React.MouseEvent) => {
+        // A normal saved search belongs to the managed library, not the
+        // temporary Explorer result set.
+        fileStore.exitExplorerMode();
         runInAction(() => {
           if (!e.ctrlKey) {
             uiStore.replaceSearchCriterias(nodeData.rootGroup);
@@ -175,7 +178,7 @@ const SearchItem = observer(
           }
         });
       },
-      [nodeData.rootGroup, uiStore],
+      [fileStore, nodeData.rootGroup, uiStore],
     );
 
     const handleEdit = useCallback(
