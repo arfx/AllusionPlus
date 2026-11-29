@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain, WebContents } from 'electron';
+import { recordPerf, writePerfLine } from '../../common/perf';
 import {
   ADD_TAGS_TO_FILE,
   CHECK_FOR_UPDATES,
@@ -7,6 +8,14 @@ import {
   DRAG_EXPORT,
   FULL_SCREEN_CHANGED,
   GET_PATH,
+  EXPLORER_READ_DIRECTORY,
+  ExplorerReadDirectoryRequest,
+  ExplorerReadDirectoryResponse,
+  EXPLORER_SCAN_FILES,
+  EXPLORER_SCAN_CHUNK,
+  EXPLORER_CANCEL_SCAN,
+  ExplorerScanChunk,
+  ExplorerDirectoryEntry,
   GET_TAGS,
   GET_VERSION,
   GET_ZOOM_FACTOR,
@@ -58,6 +67,9 @@ import {
   CONSOLE_MESSAGE,
 } from './messages';
 
+const cancelledExplorerScans = new Set<number>();
+const activeExplorerScans = new Set<number>();
+
 export class MainMessenger {
   static onceInitialized = async (): Promise<unknown> => {
     return new Promise((resolve) => ipcMain.once(INITIALIZED, resolve));
@@ -92,6 +104,49 @@ export class MainMessenger {
 
   static onGetPath = (cb: (name: SYSTEM_PATHS) => string) =>
     ipcMain.handle(GET_PATH, (_, name) => cb(name));
+
+  static onExplorerReadDirectory = (
+    cb: (absolutePath: string, forceRefresh?: boolean, requestStartedAt?: number) => Promise<ExplorerDirectoryEntry[]>,
+  ) => ipcMain.handle(
+    EXPLORER_READ_DIRECTORY,
+    async (_, request: ExplorerReadDirectoryRequest): Promise<ExplorerReadDirectoryResponse> => {
+      const startedAt = performance.now();
+      let entries: ExplorerDirectoryEntry[] = [];
+      try {
+        entries = await cb(request.absolutePath, request.forceRefresh, startedAt);
+        return { requestId: request.requestId, absolutePath: request.absolutePath, entries };
+      } finally {
+        const handlerTotalMs = performance.now() - startedAt;
+        recordPerf('explorer.handlerTotal', handlerTotalMs);
+        writePerfLine(
+          `[perf] explorer.handler requestId=${request.requestId} path=${request.absolutePath} entries=${entries.length} handlerTotalMs=${Math.round(handlerTotalMs * 10) / 10}ms context=readdir`,
+        );
+      }
+    },
+  );
+
+  static onExplorerScanFiles = (
+    cb: (absolutePath: string, recursive: boolean, scanId: number, sender: WebContents, requestStartedAt: number) => Promise<void>,
+  ) => {
+    ipcMain.on(EXPLORER_SCAN_FILES, (event, absolutePath: string, recursive: boolean, scanId: number) => {
+      activeExplorerScans.add(scanId);
+      void cb(absolutePath, recursive, scanId, event.sender, performance.now());
+    });
+    ipcMain.on(EXPLORER_CANCEL_SCAN, (_, scanId: number) => {
+      if (activeExplorerScans.has(scanId)) cancelledExplorerScans.add(scanId);
+    });
+  };
+
+  static sendExplorerScanChunk = (sender: WebContents, chunk: ExplorerScanChunk) => {
+    if (!sender.isDestroyed()) sender.send(EXPLORER_SCAN_CHUNK, chunk);
+  };
+
+  static isExplorerScanCancelled = (scanId: number): boolean => cancelledExplorerScans.has(scanId);
+
+  static finishExplorerScan = (scanId: number): void => {
+    cancelledExplorerScans.delete(scanId);
+    activeExplorerScans.delete(scanId);
+  };
 
   static onTrashFile = (cb: (absolutePath: string) => Promise<void>) =>
     ipcMain.handle(TRASH_FILE, async (_, absolutePath) => {
