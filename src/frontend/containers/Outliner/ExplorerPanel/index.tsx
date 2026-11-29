@@ -115,6 +115,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
   const { uiStore, fileStore } = useStore();
   const showContextMenu = useContextMenu();
   const [directories, setDirectories] = useState<Record<string, DirectoryState>>({});
+  const directoryCache = useRef(new Map<string, ExplorerDirectoryEntry[]>());
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set());
   const [isChoosingDirectory, setIsChoosingDirectory] = useState(false);
   const [includeSubfolders, setIncludeSubfolders] = useState(uiStore.explorerIncludeSubfolders);
@@ -147,12 +148,26 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
   }, [includeSubfolders, uiStore]);
 
   const readDirectory = useCallback(async (absolutePath: string, forceRefresh = false): Promise<ExplorerDirectoryEntry[]> => {
+    const cached = !forceRefresh ? directoryCache.current.get(absolutePath) : undefined;
+    if (cached) {
+      setDirectories((previous) => ({
+        ...previous,
+        [absolutePath]: {
+          entries: cached,
+          loading: false,
+          hasSubfolders: cached.some((entry) => entry.isDirectory),
+        },
+      }));
+      return cached;
+    }
+
     setDirectories((previous) => ({
       ...previous,
       [absolutePath]: { ...previous[absolutePath], entries: previous[absolutePath]?.entries ?? [], loading: true },
     }));
     try {
       const entries = await RendererMessenger.explorerReadDirectory(absolutePath, forceRefresh);
+      directoryCache.current.set(absolutePath, entries);
       setDirectories((previous) => ({
         ...previous,
         [absolutePath]: {
@@ -163,6 +178,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
       }));
       return entries;
     } catch (error) {
+      directoryCache.current.delete(absolutePath);
       const message = error instanceof Error ? error.message : String(error);
       setDirectories((previous) => ({
         ...previous,
