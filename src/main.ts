@@ -42,10 +42,15 @@ const targetUserDataPath = portablePath
     : legacyUserDataPath;
 
 let userDataPath = targetUserDataPath;
-const targetDataDirectoryIsEmpty =
-  fse.pathExistsSync(targetUserDataPath) &&
-  fse.statSync(targetUserDataPath).isDirectory() &&
-  fse.readdirSync(targetUserDataPath).length === 0;
+let targetDataDirectoryIsEmpty = false;
+try {
+  targetDataDirectoryIsEmpty =
+    fse.pathExistsSync(targetUserDataPath) &&
+    fse.statSync(targetUserDataPath).isDirectory() &&
+    fse.readdirSync(targetUserDataPath).length === 0;
+} catch (error) {
+  console.warn('Could not inspect the target Data directory before migration.', error);
+}
 if (
   targetUserDataPath !== legacyUserDataPath &&
   (!fse.pathExistsSync(targetUserDataPath) || targetDataDirectoryIsEmpty)
