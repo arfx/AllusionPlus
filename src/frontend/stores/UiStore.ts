@@ -1666,9 +1666,12 @@ class UiStore {
   }
 
   @action.bound setOutlinerExpansion(newVal: boolean[]): void {
-    this.outlinerExpansion.replace(
-      Array.from({ length: 5 }, (_, index) => newVal[index] ?? true),
-    );
+    // The Explorer panel was inserted after Locations. Preserve the old
+    // four-panel layout by shifting the former panels one position down.
+    const values = newVal.length === 4
+      ? [newVal[0], true, newVal[1], newVal[2], newVal[3]]
+      : Array.from({ length: 5 }, (_, index) => newVal[index] ?? true);
+    this.outlinerExpansion.replace(values);
   }
 
   @action.bound setExplorerCurrentDirectory(directory: string): void {
@@ -1680,9 +1683,10 @@ class UiStore {
   }
 
   @action.bound setOutlinerHeights(newVal: number[]): void {
-    this.outlinerHeights.replace(
-      Array.from({ length: 5 }, (_, index) => newVal[index] ?? 200),
-    );
+    const values = newVal.length === 4
+      ? [newVal[0], 200, newVal[1], newVal[2], newVal[3]]
+      : Array.from({ length: 5 }, (_, index) => newVal[index] ?? 200);
+    this.outlinerHeights.replace(values);
   }
 
   @action.bound replaceBulkAutoRemoveStrings(newVal: string[]): void {
