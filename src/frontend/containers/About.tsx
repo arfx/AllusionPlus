@@ -32,8 +32,8 @@ const About = observer(() => {
         <ul>
           <li>General information</li>
         </ul>
-        <ExternalLink url="https://github.com/RafaUC/Allusion">
-          github.com/RafaUC/Allusion
+        <ExternalLink url="https://github.com/arfx/AllusionPlus">
+          github.com/arfx/AllusionPlus
         </ExternalLink>
         <ul>
           <li>Download the latest version</li>
