@@ -1371,13 +1371,24 @@ class FileStore {
       return taskId;
     }
     runInAction(() => {
-      if (!append) this.clearFileList();
-      this.isExplorerMode = true;
-      this.explorerFiles = append ? [...this.explorerFiles, ...files] : files;
-      // Keep streamed batches cheap: do not repeatedly sort the entire growing
-      // result set. The scan finalizes once all chunks have been prepared.
-      this.replaceFileList(this.explorerFiles);
-      this.numFilteredFiles = this.explorerFiles.length;
+      if (!append) {
+        this.clearFileList();
+        this.isExplorerMode = true;
+        this.explorerFiles = files;
+        this.replaceFileList(files);
+      } else {
+        this.isExplorerMode = true;
+        this.explorerFiles = [...this.explorerFiles, ...files];
+        // Append only the new batch. Rebuilding the full index and dimensions
+        // for every chunk would become quadratic for large recursive scans.
+        const startIndex = this.fileList.length;
+        this.fileList.push(...files);
+        this.fileDimensions.push(...files.map((file) => ({ width: file.width, height: file.height })));
+        files.forEach((file, index) => this.index.set(file.id, startIndex + index));
+        this.numLoadedFiles = this.definedFiles.length;
+      }
+      // Filtering and sorting are deferred until the scan is complete.
+      this.numFilteredFiles = this.fileList.length;
       this.fileListLastRefetch = new Date();
     });
     if (!append) this.rootStore.uiStore.clearFileSelection();
