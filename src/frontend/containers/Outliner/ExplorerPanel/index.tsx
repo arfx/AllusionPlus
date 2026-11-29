@@ -342,6 +342,11 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
             fetchTaskId = await fileStore.setExplorerFiles(remaining, append, fetchTaskId);
           });
         }
+        // Final filtering and sorting happens once, after every streamed batch
+        // has been prepared. This avoids repeatedly sorting a growing 30k–100k list.
+        appendTask = appendTask.then(() => {
+          if (!cancelled) fileStore.finishExplorerScan();
+        });
       }
     });
     RendererMessenger.startExplorerScan(selectedDirectory, includeSubfolders, currentScan);
@@ -371,14 +376,14 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
           />
           <ToolbarButton
             icon={IconSet.TREE_LIST}
-            text="Include subfolders"
+            text={includeSubfolders ? "Recursive: ON" : "Recursive: OFF"}
             pressed={includeSubfolders}
             onClick={() => {
               const next = !includeSubfolders;
               setIncludeSubfolders(next);
               uiStore.setExplorerIncludeSubfolders(next);
             }}
-            tooltip="Include files from all subfolders"
+            tooltip="Include files from all nested subfolders. The active state is highlighted."
           />
           <ToolbarButton
             icon={IconSet.PLUS}
