@@ -1,4 +1,6 @@
 import { clipboard, nativeImage, shell } from 'electron';
+import path from 'path';
+import { IS_DEV } from 'common/process';
 import fse from 'fs-extra';
 import { action, computed, makeObservable, observable, reaction } from 'mobx';
 
@@ -1761,7 +1763,34 @@ class UiStore {
         this.isSlideInspectorOpen = Boolean(prefs.isSlideInspectorOpen);
         this.isOverviewInspectorOpen = Boolean(prefs.isOverviewInspectorOpen);
         if (prefs.thumbnailDirectory) {
-          this.setThumbnailDirectory(prefs.thumbnailDirectory);
+          const savedThumbnailDirectory = prefs.thumbnailDirectory as string;
+          this.setThumbnailDirectory(savedThumbnailDirectory);
+
+          // Older builds stored default thumbnails in the shared temp directory.
+          // Move that default into Data for development/portable builds, but keep
+          // user-selected custom thumbnail directories untouched.
+          if (IS_DEV || process.env.PORTABLE_EXECUTABLE_DIR) {
+            Promise.all([
+              RendererMessenger.getLegacyDefaultThumbnailDirectory(),
+              RendererMessenger.getDefaultThumbnailDirectory(),
+            ])
+              .then(async ([legacyDirectory, dataDirectory]) => {
+                if (path.resolve(savedThumbnailDirectory) !== path.resolve(legacyDirectory)) {
+                  return;
+                }
+                await fse.ensureDir(dataDirectory);
+                if (await fse.pathExists(legacyDirectory)) {
+                  await fse.copy(legacyDirectory, dataDirectory, {
+                    overwrite: false,
+                    errorOnExist: false,
+                  });
+                }
+                this.setThumbnailDirectory(dataDirectory);
+              })
+              .catch((error) => {
+                console.error('Could not migrate the default thumbnail directory', error);
+              });
+          }
         }
         if (prefs.taggingServiceURL) {
           this.setTaggingServiceURL(prefs.taggingServiceURL);
