@@ -1,0 +1,140 @@
+.explorer-browser {
+  display: flex;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.explorer-folder-tree {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.explorer-folder-tree-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 3px 0;
+}
+
+.explorer-folder-row {
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0 6px 0 0;
+}
+
+.explorer-folder-row.selected {
+  background: var(--background-color-selected, rgba(100, 150, 220, 0.2));
+}
+
+.explorer-folder-row:hover {
+  background: var(--hover-color);
+  color: var(--text-color-strong);
+}
+
+.explorer-folder-row.selected:hover {
+  filter: brightness(0.95);
+}
+
+.explorer-folder-toggle,
+.explorer-folder-label {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.explorer-folder-toggle-slot {
+  display: flex;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.explorer-folder-toggle {
+  display: flex;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  opacity: 0.75;
+  text-align: center;
+}
+
+.explorer-folder-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  text-align: left !important;
+  justify-content: flex-start;
+  height: 1.5rem;
+  padding: 0 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+ .explorer-folder-label > span {
+  text-align: left !important;
+}
+
+.explorer-folder-label span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.explorer-folder-toggle:hover,
+.explorer-folder-label:hover {
+  background: transparent;
+}
+
+.explorer-folder-icon {
+  flex: 0 0 auto;
+  opacity: 0.85;
+}
+
+.explorer-tree-message {
+  padding: 5px 8px 5px 25px;
+  opacity: 0.65;
+  font-size: 12px;
+}
+
+.explorer-tree-message.error {
+  color: var(--error-color, #d66);
+}
+
+.explorer-recursive-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 5px 8px 5px 8px;
+  border-top: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  font-size: 12px;
+}
+
+.explorer-recursive-toggle input {
+  margin: 0;
+}
+
+.explorer-folder-toggle-placeholder {
+  flex: 0 0 17px;
+  width: 17px;
+}
+
