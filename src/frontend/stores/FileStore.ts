@@ -676,6 +676,11 @@ class FileStore {
   }
 
   @action private setContent(content: Content): void {
+    if (this.isExplorerMode) {
+      this.exitExplorerMode();
+      // Changing back to a library view also cancels the active folder scan.
+      this.rootStore.uiStore.setExplorerCurrentDirectory('');
+    }
     this.isExplorerMode = false;
     this.content = content;
     if (this.rootStore.uiStore.isSlideMode) {
