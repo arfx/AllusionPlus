@@ -1,8 +1,8 @@
-<img alt="Allusion" src="./screenshot.jpg"/>
+<img alt="Allusion Extended" src="./screenshot.jpg"/>
 
-# Allusion
+# Allusion Extended
 
-A community-maintained fork of [Allusion](https://github.com/allusion-app/Allusion/), focused on improving the visual reference-library workflow while preserving the original project's foundations.
+Allusion Extended is an independent, community-maintained continuation of [Allusion](https://github.com/allusion-app/Allusion/). It builds on the original project's foundations with a focus on faster browsing, flexible file access, and better visual organization.
 
 ## Existing improvements
 
@@ -36,7 +36,7 @@ See the [releases](https://github.com/arfx/AllusionPlus/releases) and commit his
 
 ## Development goals
 
-The goal of this fork is to make Allusion a faster and more flexible visual reference library for artists. Development focuses on browsing large collections efficiently, accessing files with fewer restrictions, and improving visual organization.
+The goal of Allusion Extended is to make the original Allusion concept a faster and more flexible visual reference library for artists. Development focuses on browsing large collections efficiently, accessing files with fewer restrictions, and improving visual organization.
 
 The guiding principle is to preserve Allusion's existing strengths and workflows while extending them incrementally.
 
@@ -110,7 +110,7 @@ Run `yarn package` to create a platform-specific package in the `/dist` director
 
 ## Upstream project
 
-This repository is a fork of [allusion-app/Allusion](https://github.com/allusion-app/Allusion/). The original project and its contributors remain the foundation of this work. Where practical, useful upstream fixes and improvements should be reviewed and incorporated while keeping fork-specific changes clearly scoped.
+Allusion Extended is based on [allusion-app/Allusion](https://github.com/allusion-app/Allusion/). The original project and its contributors remain the foundation of this work. Where practical, useful upstream fixes and improvements should be reviewed and incorporated while keeping fork-specific changes clearly scoped.
 
 For background information about the original application, see the [Allusion website](https://allusion-app.github.io/) and the [original project wiki](https://github.com/allusion-app/Allusion/wiki).
 
