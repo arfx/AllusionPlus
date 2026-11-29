@@ -62,6 +62,11 @@ Apply performance techniques inspired by game development to make browsing large
 Make it possible to explore folders directly from the file system, without first importing every image into the Allusion library.
 
 - Browse arbitrary folders and directory trees.
+- Enter an absolute folder path in the top filter to jump directly to it.
+- Scan nested folders with an explicit, clearly visible recursive mode.
+- Save folder paths in Saved Searches and reopen them in both the folder tree and gallery.
+- Stream recursive results in batches and use bounded directory/file preparation concurrency.
+- Enumerate drive roots without probing every drive for availability; mapped offline drives are checked only when opened.
 - Access images in temporary folders, external drives, and existing collections.
 - Keep direct file-system browsing distinct from the managed Allusion library.
 - Use XnView MP's folder-browsing workflow as a usability reference.
