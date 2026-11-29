@@ -1,6 +1,6 @@
 import { ipcRenderer } from 'electron';
+import { writePerfLine } from '../../common/perf';
 import path from 'path';
-import { IS_DEV } from 'common/process';
 import {
   ADD_TAGS_TO_FILE,
   CHECK_FOR_UPDATES,
@@ -9,6 +9,13 @@ import {
   DRAG_EXPORT,
   FULL_SCREEN_CHANGED,
   GET_PATH,
+  EXPLORER_READ_DIRECTORY,
+  EXPLORER_SCAN_FILES,
+  EXPLORER_SCAN_CHUNK,
+  EXPLORER_CANCEL_SCAN,
+  ExplorerScanChunk,
+  ExplorerDirectoryEntry,
+  ExplorerReadDirectoryResponse,
   GET_TAGS,
   GET_VERSION,
   GET_ZOOM_FACTOR,
@@ -60,6 +67,8 @@ import {
   CONSOLE_MESSAGE,
 } from './messages';
 
+let nextExplorerReadRequestId = 1;
+
 export class RendererMessenger {
   static initialized = () => ipcRenderer.send(INITIALIZED);
 
@@ -84,6 +93,36 @@ export class RendererMessenger {
     ipcRenderer.invoke(MESSAGE_BOX_SYNC, options);
 
   static getPath = (name: SYSTEM_PATHS): Promise<string> => ipcRenderer.invoke(GET_PATH, name);
+
+  static explorerReadDirectory = async (
+    absolutePath: string,
+    forceRefresh = false,
+  ): Promise<ExplorerDirectoryEntry[]> => {
+    const requestId = `explorer-${nextExplorerReadRequestId++}`;
+    const startedAt = performance.now();
+    const response = (await ipcRenderer.invoke(EXPLORER_READ_DIRECTORY, {
+      requestId,
+      absolutePath,
+      forceRefresh,
+    })) as ExplorerReadDirectoryResponse;
+    const elapsedMs = performance.now() - startedAt;
+    writePerfLine(
+      `[perf] explorerReadDirectory renderer requestId=${requestId} path=${absolutePath} entries=${response.entries.length} roundTripMs=${Math.round(elapsedMs * 10) / 10}ms`,
+    );
+    return response.entries;
+  };
+
+  static startExplorerScan = (absolutePath: string, recursive: boolean, scanId: number): void =>
+    ipcRenderer.send(EXPLORER_SCAN_FILES, absolutePath, recursive, scanId);
+
+  static cancelExplorerScan = (scanId: number): void =>
+    ipcRenderer.send(EXPLORER_CANCEL_SCAN, scanId);
+
+  static onExplorerScanChunk = (callback: (chunk: ExplorerScanChunk) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, chunk: ExplorerScanChunk) => callback(chunk);
+    ipcRenderer.on(EXPLORER_SCAN_CHUNK, listener);
+    return () => ipcRenderer.removeListener(EXPLORER_SCAN_CHUNK, listener);
+  };
 
   static trashFile = (absolutePath: string): Promise<Error | undefined> =>
     ipcRenderer.invoke(TRASH_FILE, absolutePath);
@@ -202,17 +241,8 @@ export class RendererMessenger {
     ipcRenderer.send(TOGGLE_CHECK_UPDATES_ON_STARTUP);
 
   static getDefaultThumbnailDirectory = async () => {
-    if (IS_DEV || process.env.PORTABLE_EXECUTABLE_DIR) {
-      const userDataPath = await RendererMessenger.getPath('userData');
-      return path.join(userDataPath, 'thumbnails');
-    }
-    const tempPath = await RendererMessenger.getPath('temp');
-    return path.join(tempPath, 'Allusion', 'thumbnails');
-  };
-
-  static getLegacyDefaultThumbnailDirectory = async () => {
-    const tempPath = await RendererMessenger.getPath('temp');
-    return path.join(tempPath, 'Allusion', 'thumbnails');
+    const userDataPath = await RendererMessenger.getPath('temp');
+    return path.join(userDataPath, 'Allusion', 'thumbnails');
   };
 
   static getDefaultBackupDirectory = async () => {
