@@ -1,6 +1,6 @@
 {
   "name": "allusion",
-  "productName": "Allusion",
+  "productName": "Allusion Extended",
   "version": "1.12.0-ruc",
   "description": "A tool for managing your visual library",
   "main": "build/main.bundle.js",
@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "com.allusion-app.allusion",
-    "productName": "Allusion",
+    "productName": "Allusion Extended",
     "mac": {
       "category": "public.app-category.graphics-design",
       "extraResources": [
@@ -78,11 +78,9 @@
       "node_modules/picomatch/**/*",
       "node_modules/node-addon-api/**/*",
       "node_modules/is-extglob/**/*",
-
       "node_modules/better-sqlite3/**/*",
       "node_modules/bindings/**/*",
       "node_modules/file-uri-to-path/**/*",
-
       "build/**/*",
       "package.json"
     ],
@@ -94,14 +92,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RafaUC/Allusion.git"
+    "url": "git+https://github.com/arfx/AllusionPlus.git"
   },
   "author": "Allusion-App",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/RafaUC/Allusion/issues"
+    "url": "https://github.com/arfx/AllusionPlus/issues"
   },
-  "homepage": "https://github.com/RafaUC/Allusion/Allusion#readme",
+  "homepage": "https://github.com/arfx/AllusionPlus#readme",
   "devDependencies": {
     "@svgr/webpack": "^6.5.1",
     "@types/better-sqlite3": "^7.6.13",
