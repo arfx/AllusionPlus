@@ -97,7 +97,7 @@ const getExplorerDriveRoots = async (): Promise<ExplorerDirectoryEntry[]> => {
     '$source = \'using System; using System.Runtime.InteropServices; public static class AllusionNativeDrives { [DllImport("kernel32.dll", SetLastError=true)] public static extern uint GetLogicalDrives(); [DllImport("kernel32.dll", CharSet=CharSet.Unicode, EntryPoint="GetDriveTypeW", ExactSpelling=true)] public static extern uint GetDriveType(string rootPath); }\'',
     '$null = Add-Type -TypeDefinition $source',
     '$bits = [AllusionNativeDrives]::GetLogicalDrives()',
-    '$drives = @(); for ($index = 0; $index -lt 26; $index++) { if ($bits -band (1 -shl $index)) { $path = ([char](65 + $index)).ToString() + ":\\\\"; $drives += [pscustomobject]@{ Path=$path; Type=[AllusionNativeDrives]::GetDriveType($path) } } }',
+    '$drives = @(); for ($index = 0; $index -lt 26; $index++) { if ($bits -band (1 -shl $index)) { $path = ([char](65 + $index)).ToString() + ":\\"; $drives += [pscustomobject]@{ Path=$path; Type=[AllusionNativeDrives]::GetDriveType($path) } } }',
     'ConvertTo-Json -InputObject $drives -Compress',
   ].join('; ');
 
