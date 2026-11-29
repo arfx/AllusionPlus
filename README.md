@@ -1,60 +1,119 @@
 <img alt="Allusion" src="./screenshot.jpg"/>
 
-Fork of [Allusion](https://github.com/allusion-app/Allusion/) with:
-- Video support.
+# Allusion
+
+A community-maintained fork of [Allusion](https://github.com/allusion-app/Allusion/), focused on improving the visual reference-library workflow while preserving the original project's foundations.
+
+## Existing improvements
+
+This fork includes the following additions and quality-of-life improvements:
+
+- **Video support**
   - Video and GIF playback options.
-- Bulk tagging.
-- Implied tag relationships.
+- **Bulk tagging.**
+- **Implied tag relationships**
   - Automatic inheritance of implied tags.
   - Fully compatible with advanced search.
-- Extra Properties.
-  - Allows you to define extra properties for files.
-  - Sort files by their extra property values.
-  - Use those extra properties in advanced searches.
-- Quality of life improvements.
+- **Extra Properties**
+  - Define extra properties for files.
+  - Sort files by their extra-property values.
+  - Use extra properties in advanced searches.
+- **Quality-of-life improvements**
   - Refresh hotkey.
-  - Fixed weird behavior in the tags tree when dragging/dropping or expanding items.
-  - Versatile tag selection in the tags tree using and combining modifier keys.
-    - Hold Alt to select whole tag collections (a tag and its sub-tags); otherwise, only select visible tags.
-    - Hold Command/Control to enable additive/subtractive selection.
-    - Hold Shift to enable selecting multiple items in range.
+  - Improved tag-tree behavior when dragging, dropping, or expanding items.
+  - More versatile tag selection using modifier keys:
+    - Hold Alt to select whole tag collections (a tag and its sub-tags); otherwise, only visible tags are selected.
+    - Hold Command/Control for additive or subtractive selection.
+    - Hold Shift to select multiple items in a range.
   - Improved thumbnail updates when files change.
   - Retry thumbnail generation when it takes too long.
-  - Tag editor can be moved to the side in the main gallery.
+  - Move the tag editor to the side of the main gallery.
   - Find tags using the contextual menu in the tag editor.
-  - Adjustable padding for thumbnails in the gallery.
+  - Adjustable thumbnail padding in the gallery.
   - Multiple optimizations and bug fixes.
-  - And more, see the changelogs in the releases page for more details.
-        
-Thanks to the developers and the community for your hard work! ❤️
 
----
+See the [releases](https://github.com/arfx/AllusionPlus/releases) and commit history for further changes.
 
-Allusion is a tool built for artists, aimed to help you organize your **Visual Library** – A single place that contains your entire collection of references, inspiration and any other kinds of images.
+## Development goals
 
-[Read more about Allusion →](https://allusion-app.github.io/)
+The goal of this fork is to make Allusion a faster and more flexible visual reference library for artists. Development focuses on browsing large collections efficiently, accessing files with fewer restrictions, and improving visual organization.
+
+The guiding principle is to preserve Allusion's existing strengths and workflows while extending them incrementally.
+
+### 1. High-performance image loading and gallery
+
+**Reference:** [FlashView](https://flashview.net/de/)
+
+Apply performance techniques inspired by game development to make browsing large image collections feel immediate and responsive.
+
+- Virtualize the gallery so only visible tiles and a small surrounding buffer need active resources.
+- Prioritize thumbnails that are visible in the viewport.
+- Prefetch thumbnails based on scroll position and direction.
+- Reuse image and memory resources to reduce unnecessary allocations.
+- Run image decoding and thumbnail generation in background workers.
+- Keep background workloads controlled so the interface remains responsive.
+- Display cached thumbnails immediately whenever possible.
+- Improve diagnostics and recovery for thumbnail-loading failures.
+
+### 2. Direct folder browser
+
+**Reference:** [XnView MP](https://www.xnview.com/en/xnviewmp/)
+
+Make it possible to explore folders directly from the file system, without first importing every image into the Allusion library.
+
+- Browse arbitrary folders and directory trees.
+- Access images in temporary folders, external drives, and existing collections.
+- Keep direct file-system browsing distinct from the managed Allusion library.
+- Use XnView MP's folder-browsing workflow as a usability reference.
+
+### 3. Ratings and visual organization
+
+**Reference:** [Adobe Lightroom](https://www.adobe.com/products/photoshop-lightroom.html)
+
+Add lightweight visual organization tools that make it easier to curate and revisit references.
+
+- Rate images using a 0–5 star rating system.
+- Add color labels for quick visual categorization.
+- Filter and search by rating and color label.
+
+### Implementation order
+
+The intended development order is:
+
+1. High-performance image loading and gallery.
+2. Direct folder browser.
+3. Ratings and visual organization.
+
+These are development goals, not a claim that every item is already implemented. Features will be evaluated and integrated incrementally, with compatibility and stability taking priority.
 
 ## Installation
 
-
-Find the latest version of Allusion on the [Releases](https://github.com/RafaUC/Allusion/releases) page.
-
+Download available builds from the [GitHub Releases](https://github.com/arfx/AllusionPlus/releases) page.
 
 ## Development
 
-### Quick Start
+### Requirements
 
-You need to have [NodeJS](https://nodejs.org/en/download/) and a package manager such as [Yarn](https://yarnpkg.com/lang/en/docs/install/) installed.
-Then run the following commands to get started:
+- [Node.js](https://nodejs.org/en/download/)
+- [Yarn](https://yarnpkg.com/)
 
-1. Run `yarn install` to install or update all necessary dependencies.
-2. Run `yarn dev` to build the project files to the `/build` directory. This will keep running to immediately build changed files when they are updated.
-3. In a second terminal, run `yarn start` to start the application. Refresh the window (Ctrl/Cmd + R) after modifying a file to load the updated build files.
+### Quick start
 
-### Release Build
+1. Run `yarn install` to install or update dependencies.
+2. Run `yarn dev` to build project files into the `/build` directory. This command watches for file changes.
+3. In a second terminal, run `yarn start` to launch the application.
+4. After modifying source files, refresh the application window with Ctrl/Cmd + R when needed.
 
-An installable executable can be built using `yarn package` for your platform in the `/dist` folder. The building is performed using the [electron-builder](https://www.electron.build/) package, and is configured by a section in the `package.json` file.
+### Release build
 
-## Further Information
+Run `yarn package` to create a platform-specific package in the `/dist` directory. Packaging is handled by [electron-builder](https://www.electron.build/) and configured in `package.json`.
 
-The original repo had a [wiki] with documentation (https://github.com/allusion-app/Allusion/wiki).
+## Upstream project
+
+This repository is a fork of [allusion-app/Allusion](https://github.com/allusion-app/Allusion/). The original project and its contributors remain the foundation of this work. Where practical, useful upstream fixes and improvements should be reviewed and incorporated while keeping fork-specific changes clearly scoped.
+
+For background information about the original application, see the [Allusion website](https://allusion-app.github.io/) and the [original project wiki](https://github.com/allusion-app/Allusion/wiki).
+
+---
+
+Thanks to the original Allusion developers and community for their work. ❤️
