@@ -181,9 +181,7 @@ function createWindow() {
     childWindow.center(); // "center" in additionalOptions doesn't work :/
     childWindow.setMenu(null); // no toolbar needed
 
-    if (IS_DEV) {
-      childWindow.webContents.openDevTools();
-    }
+    // DevTools stay closed by default; use F12 to open them manually.
 
     mainWindow.webContents.once('will-navigate', () => {
       if (!childWindow.isDestroyed()) {
@@ -254,7 +252,7 @@ function createWindow() {
         accelerator: 'F5',
         click: (_, win) => (win ? MainMessenger.f5Reload(win.webContents, true) : undefined),
       },
-      { role: 'toggleDevTools' },
+      { role: 'toggleDevTools', accelerator: 'F12' },
       { type: 'separator' },
       {
         label: 'Actual Size',
@@ -307,10 +305,7 @@ function createWindow() {
     mainWindow.maximize();
   }
 
-  // Open the DevTools if in dev mode.
-  if (IS_DEV) {
-    mainWindow.webContents.openDevTools();
-  }
+  // DevTools stay closed by default; F12 toggles them through the View menu.
 
   // Emitted when the window is closed.
   mainWindow.on('closed', () => {
