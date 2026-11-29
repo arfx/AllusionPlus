@@ -66,9 +66,9 @@ class RootStore {
     const rootStore = new RootStore(backend, backup, (fileStore, uiStore) => {
       if (uiStore.isSlideMode && fileStore.fileList.length > 0) {
         const activeFile = fileStore.fileList[uiStore.firstItemIndex];
-        return `${activeFile?.filename}.${activeFile?.extension} - Allusion`; // eslint-disable-line @typescript-eslint/no-unnecessary-condition
+        return `${activeFile?.filename}.${activeFile?.extension} - Allusion Extended`; // eslint-disable-line @typescript-eslint/no-unnecessary-condition
       } else {
-        return 'Allusion';
+        return 'Allusion Extended';
       }
     });
 
@@ -128,7 +128,7 @@ class RootStore {
 
   static async preview(backend: DataStorage, backup: DataBackup): Promise<RootStore> {
     const rootStore = new RootStore(backend, backup, (fileStore, uiStore) => {
-      const PREVIEW_WINDOW_BASENAME = 'Allusion Quick View';
+      const PREVIEW_WINDOW_BASENAME = 'Allusion Extended Quick View';
       const index = uiStore.firstItemIndex;
       if (index >= 0 && index < fileStore.fileList.length) {
         const file = fileStore.fileList[index];
@@ -200,11 +200,11 @@ class RootStore {
   }
 
   async close(): Promise<void> {
-    AppToaster.show({ message: 'Closing Allusion...', type: 'info', timeout: 0 }, 'closing');
+    AppToaster.show({ message: 'Closing Allusion Extended...', type: 'info', timeout: 0 }, 'closing');
     await this.locationStore.close();
     // TODO: should be able to be done more reliably by running exiftool as a child process
     await this.exifTool.close();
-    AppToaster.show({ message: 'Closing Allusion...', type: 'success', timeout: 0 }, 'closing');
+    AppToaster.show({ message: 'Closing Allusion Extended...', type: 'success', timeout: 0 }, 'closing');
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }
