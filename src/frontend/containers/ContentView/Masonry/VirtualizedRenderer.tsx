@@ -49,6 +49,7 @@ const VirtualizedRenderer = observer(
     const scrollAnchor = useRef<HTMLDivElement>(null);
     const [startRenderIndex, setStartRenderIndex] = useState(0);
     const [endRenderIndex, setEndRenderIndex] = useState(0);
+    const viewportRangeRef = useRef({ start: 0, end: 0 });
     const numImages = fileStore.fileDimensions.length;
     const { isSlideMode, firstItemIndex: firstItem } = uiStore;
 
@@ -65,9 +66,12 @@ const VirtualizedRenderer = observer(
         const start = findViewportEdge(yOffset - overdraw, numImages, layout);
         const end = findViewportEdge(yOffset + viewportHeight + overdraw, numImages, layout);
 
+        const boundedEnd = Math.min(end, start + 512);
+        viewportRangeRef.current = { start: firstImageIndex, end: findViewportEdge(yOffset + viewportHeight, numImages, layout) };
         setStartRenderIndex(start);
-        // hard limit of 512 images at once, for safety reasons (we don't want any exploding computers). Might be bad for people with 4k screens and small thumbnails...
-        setEndRenderIndex(Math.min(end, start + 512));
+        // Keep the existing safety bound. Thumbnail scheduling uses the actual viewport range,
+        // not the overscan window, so visible work always outranks speculative work.
+        setEndRenderIndex(boundedEnd);
 
         // store the first item in the viewport in the UIStore so that switching between view modes retains the scroll position
         if (setFirstItem) {
@@ -206,7 +210,13 @@ const VirtualizedRenderer = observer(
 
     return (
       // One div as the scrollable viewport
-      <div className={className} onScroll={handleScroll} ref={wrapperRef}>
+      <div
+        className={className}
+        onScroll={handleScroll}
+        ref={wrapperRef}
+        data-thumbnail-visible-start={viewportRangeRef.current.start}
+        data-thumbnail-visible-end={viewportRangeRef.current.end}
+      >
         {/* One div for the content */}
         <div style={{ width: containerWidth, height: containerHeight }}>
           {images.slice(startRenderIndex, endRenderIndex + 1).map((im, index) => {
