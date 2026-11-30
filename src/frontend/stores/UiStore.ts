@@ -1680,9 +1680,18 @@ class UiStore {
 
   @action.bound processGlobalShortCuts(e: KeyboardEvent): void {
     const target = e.target as HTMLElement | null;
-    // Never trigger application shortcuts while the user is entering or editing text.
+    const combo = getKeyCombo(e);
+    const matches = (c: string): boolean => {
+      return comboMatches(combo, parseKeyCombo(c));
+    };
+    const isSlideViewFitShortcut =
+      this.isSlideMode && matches(this.hotkeyMap.toggleFitImageToWindow);
+
+    // Keep the text-input guard, but allow the dedicated Slide View fit shortcut
+    // even if focus remains on the search field behind the Slide View.
     if (
-      target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')
+      target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]') &&
+      !isSlideViewFitShortcut
     ) {
       return;
     }
@@ -1698,10 +1707,6 @@ class UiStore {
         return;
       }
     }
-    const combo = getKeyCombo(e);
-    const matches = (c: string): boolean => {
-      return comboMatches(combo, parseKeyCombo(c));
-    };
     const { hotkeyMap } = this;
     let isMatch = true;
     // UI
@@ -1735,8 +1740,10 @@ class UiStore {
       this.setExplorerSearchInSelectedFolder(!this.explorerSearchInSelectedFolder);
     } else if (this.isOutlinerOpen && matches(hotkeyMap.bookmarkExplorerCurrentFolder)) {
       window.dispatchEvent(new CustomEvent('allusion:explorer-bookmark-current-folder'));
-    } else if (this.isSlideMode && matches(hotkeyMap.toggleFitImageToWindow)) {
+    } else if (isSlideViewFitShortcut) {
       this.setFitImagesToWindow(!this.fitImagesToWindow);
+      e.preventDefault();
+      e.stopPropagation();
     } else if (matches(hotkeyMap.toggleSettings)) {
       this.toggleSettings();
     } else if (matches(hotkeyMap.toggleHelpCenter)) {
