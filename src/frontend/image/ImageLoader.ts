@@ -219,6 +219,7 @@ class ImageLoader {
         if (!success) {
           throw new Error('Could not generate or extract thumbnail');
         } else {
+          recordPerfEvent('thumbnail', 'embeddedExtracted');
           updateThumbnailPath(file, thumbnailPath);
         }
         break;
