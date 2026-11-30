@@ -24,6 +24,7 @@ import {
   ClientTagSearchCriteria,
 } from '../entities/SearchCriteria';
 import { ClientTag } from '../entities/Tag';
+import { ClientSearchGroup, isClientSearchGroup } from '../entities/SearchItem';
 import RootStore from './RootStore';
 import { ClientExtraProperty } from '../entities/ExtraProperty';
 import { Dimensions } from '@floating-ui/core';
