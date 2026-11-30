@@ -47,6 +47,7 @@ const workers: Worker[] = Array.from({ length: NUM_THUMBNAIL_WORKERS }, () =>
 );
 const workerBusy = workers.map(() => false);
 const workerCurrentFile: (ID | undefined)[] = workers.map(() => undefined);
+const cancelledFileIds = new Set<ID>();
 const pending = new Map<ID, PendingRequest>();
 let nextSequence = 0;
 let schedulerInitialized = false;
@@ -82,6 +83,7 @@ const dispatchRequests = (): void => {
 const handleWorkerResponse = (workerIndex: number, fileId: ID, success: boolean): void => {
   workerBusy[workerIndex] = false;
   workerCurrentFile[workerIndex] = undefined;
+  cancelledFileIds.delete(fileId);
   finishRequest(fileId, success);
   dispatchRequests();
 };
@@ -126,6 +128,7 @@ export const generateThumbnailUsingWorker = action(
         if (!request) return;
         // A timeout must not cancel an unrelated job: workers receive cancellation by exact ID.
         if (request.dispatchedWorker !== undefined) {
+          cancelledFileIds.add(file.id);
           workers[request.dispatchedWorker].postMessage({ type: 'cancel', fileId: file.id });
         }
         if (request.dispatchedWorker !== undefined && workerCurrentFile[request.dispatchedWorker] === file.id) {
