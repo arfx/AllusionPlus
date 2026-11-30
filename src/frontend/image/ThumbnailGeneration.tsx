@@ -45,12 +45,31 @@ type PendingRequest = {
 };
 type Callback = (success: boolean) => void;
 
+const NUM_THUMBNAIL_WORKERS = 4;
+const MAX_PENDING_REQUESTS = 2048;
+const REQUEST_TIMEOUT_MS = 30000;
+
+type ThumbnailPriority = 'visible' | 'prefetch';
+type Callback = (success: boolean) => void;
+type PendingRequest = {
+  msg: IThumbnailMessage;
+  priority: ThumbnailPriority;
+  sequence: number;
+  dispatched: boolean;
+  waitingForVideo: boolean;
+  dispatchedWorker?: number;
+  timedOut?: boolean;
+  callbacks: Callback[];
+  timer: ReturnType<typeof setTimeout>;
+  cancelVideo?: () => void;
+};
+
 const workers: Worker[] = [];
-let workerCreationError: Error | undefined;
-let workerListenerInstalled = false;
 const workerBusy: boolean[] = [];
 const workerCurrentFile: (ID | undefined)[] = [];
-const pending = new Map<ID, PendingRequest>();
+let workerCreationError: Error | undefined;
+let workerListenerInstalled = false;
+let schedulerInitialized = false;
 let nextSequence = 0;
 let schedulerInitialized = false;
 
