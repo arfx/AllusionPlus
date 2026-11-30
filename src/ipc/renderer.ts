@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron';
 import { writePerfLine } from '../../common/perf';
 import path from 'path';
+import { IS_DEV } from '../../common/process';
 import {
   ADD_TAGS_TO_FILE,
   CHECK_FOR_UPDATES,
@@ -241,8 +242,17 @@ export class RendererMessenger {
     ipcRenderer.send(TOGGLE_CHECK_UPDATES_ON_STARTUP);
 
   static getDefaultThumbnailDirectory = async () => {
-    const userDataPath = await RendererMessenger.getPath('temp');
-    return path.join(userDataPath, 'Allusion', 'thumbnails');
+    if (IS_DEV || process.env.PORTABLE_EXECUTABLE_DIR) {
+      const userDataPath = await RendererMessenger.getPath('userData');
+      return path.join(userDataPath, 'thumbnails');
+    }
+    const tempPath = await RendererMessenger.getPath('temp');
+    return path.join(tempPath, 'Allusion', 'thumbnails');
+  };
+
+  static getLegacyDefaultThumbnailDirectory = async () => {
+    const tempPath = await RendererMessenger.getPath('temp');
+    return path.join(tempPath, 'Allusion', 'thumbnails');
   };
 
   static getDefaultBackupDirectory = async () => {
