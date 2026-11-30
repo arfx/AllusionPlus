@@ -974,7 +974,7 @@ MainMessenger.onMessageBoxSync(dialog);
 
 MainMessenger.onGetPath((path) => app.getPath(path));
 
-MainMessenger.onExplorerReadDirectory(async (absolutePath, _forceRefresh = false, requestStartedAt = performance.now()) => {
+MainMessenger.onExplorerReadDirectory(async (absolutePath, enabledExtensions, _forceRefresh = false, requestStartedAt = performance.now()) => {
   if (absolutePath === '::allusion-explorer-computer::') {
     const startedAt = performance.now();
     const roots = await getExplorerDriveRoots();
@@ -1000,9 +1000,11 @@ MainMessenger.onExplorerReadDirectory(async (absolutePath, _forceRefresh = false
   });
 
   const sortStartedAt = performance.now();
+  const enabledExtensionSet = new Set((enabledExtensions ?? []).map((extension) => String(extension).toLowerCase().replace(/^\./, '')));
   const result = entries
     .filter((entry) => (entry.isDirectory() || entry.isFile()) &&
-      !(entry.isDirectory() && EXPLORER_IGNORED_DIRECTORIES.has(entry.name.toLocaleLowerCase())))
+      !(entry.isDirectory() && EXPLORER_IGNORED_DIRECTORIES.has(entry.name.toLocaleLowerCase())) &&
+      (entry.isDirectory() || (path.extname(entry.name).length > 1 && enabledExtensionSet.has(path.extname(entry.name).slice(1).toLowerCase()))))
     .map((entry) => ({
       name: entry.name,
       path: path.join(absolutePath, entry.name),
@@ -1016,7 +1018,7 @@ MainMessenger.onExplorerReadDirectory(async (absolutePath, _forceRefresh = false
   return result;
 });
 
-MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender, scanRequestStartedAt) => {
+MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender, scanRequestStartedAt, enabledExtensions) => {
   const scanStartedAt = performance.now();
   if (recursive) activeRecursiveExplorerPaths.add(selectedPath);
   const queue: string[] = [selectedPath];
@@ -1031,6 +1033,7 @@ MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender
   const normalizeKey = (value: string) =>
     process.platform === 'win32' ? value.toLocaleLowerCase() : value;
   visited.add(normalizeKey(selectedPath));
+  const enabledExtensionSet = new Set((enabledExtensions ?? []).map((extension) => String(extension).toLowerCase().replace(/^\./, '')));
 
   const flushChunk = () => {
     if (chunk.length && !MainMessenger.isExplorerScanCancelled(scanId)) {
@@ -1079,6 +1082,8 @@ MainMessenger.onExplorerScanFiles(async (selectedPath, recursive, scanId, sender
               queue.push(childPath);
             }
           } else if (entry.isFile()) {
+            const extension = path.extname(entry.name).slice(1).toLowerCase();
+            if (!extension || !enabledExtensionSet.has(extension)) continue;
             chunk.push(path.join(directory, entry.name));
             scannedFiles++;
             if (chunk.length >= EXPLORER_CHUNK_SIZE) flushChunk();

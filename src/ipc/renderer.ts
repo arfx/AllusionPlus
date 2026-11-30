@@ -97,6 +97,7 @@ export class RendererMessenger {
 
   static explorerReadDirectory = async (
     absolutePath: string,
+    enabledExtensions: string[],
     forceRefresh = false,
   ): Promise<ExplorerDirectoryEntry[]> => {
     const requestId = `explorer-${nextExplorerReadRequestId++}`;
@@ -105,6 +106,7 @@ export class RendererMessenger {
       requestId,
       absolutePath,
       forceRefresh,
+      enabledExtensions,
     })) as ExplorerReadDirectoryResponse;
     const elapsedMs = performance.now() - startedAt;
     writePerfLine(
@@ -113,8 +115,8 @@ export class RendererMessenger {
     return response.entries;
   };
 
-  static startExplorerScan = (absolutePath: string, recursive: boolean, scanId: number): void =>
-    ipcRenderer.send(EXPLORER_SCAN_FILES, absolutePath, recursive, scanId);
+  static startExplorerScan = (absolutePath: string, recursive: boolean, scanId: number, enabledExtensions: string[]): void =>
+    ipcRenderer.send(EXPLORER_SCAN_FILES, absolutePath, recursive, scanId, enabledExtensions);
 
   static cancelExplorerScan = (scanId: number): void =>
     ipcRenderer.send(EXPLORER_CANCEL_SCAN, scanId);

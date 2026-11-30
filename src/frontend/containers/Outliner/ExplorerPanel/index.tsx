@@ -112,7 +112,9 @@ const FolderNode = ({
 };
 
 const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
-  const { uiStore, fileStore, explorerBookmarkStore } = useStore();
+  const { uiStore, fileStore, explorerBookmarkStore, locationStore } = useStore();
+  const enabledExtensions = locationStore.enabledExtensions;
+  const enabledExtensionsKey = enabledExtensions.join('|');
   const showContextMenu = useContextMenu();
   const [directories, setDirectories] = useState<Record<string, DirectoryState>>({});
   const directoryCache = useRef(new Map<string, ExplorerDirectoryEntry[]>());
@@ -163,7 +165,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
       [absolutePath]: { ...previous[absolutePath], entries: previous[absolutePath]?.entries ?? [], loading: true },
     }));
     try {
-      const entries = await RendererMessenger.explorerReadDirectory(absolutePath, forceRefresh);
+      const entries = await RendererMessenger.explorerReadDirectory(absolutePath, enabledExtensions, forceRefresh);
       directoryCache.current.set(absolutePath, entries);
       setDirectories((previous) => ({
         ...previous,
@@ -183,9 +185,11 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
       }));
       return [];
     }
-  }, []);
+  }, [enabledExtensionsKey]);
 
   useEffect(() => {
+    directoryCache.current.clear();
+    setDirectories({});
     setExpandedPaths(new Set([EXPLORER_COMPUTER_ROOT]));
     void readDirectory(EXPLORER_COMPUTER_ROOT);
   }, [readDirectory]);
@@ -377,14 +381,14 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
         });
       }
     });
-    RendererMessenger.startExplorerScan(selectedDirectory, includeSubfolders, currentScan);
+    RendererMessenger.startExplorerScan(selectedDirectory, includeSubfolders, currentScan, enabledExtensions);
     return () => {
       cancelled = true;
       scanId.current += 1;
       RendererMessenger.cancelExplorerScan(currentScan);
       removeChunkListener();
     };
-  }, [directoryRefreshVersion, fileStore, includeSubfolders, uiStore.explorerCurrentDirectory]);
+  }, [directoryRefreshVersion, enabledExtensionsKey, fileStore, includeSubfolders, uiStore.explorerCurrentDirectory]);
   const folderTree: ExplorerDirectoryEntry[] = [
     { name: 'Arbeitsplatz', path: EXPLORER_COMPUTER_ROOT, isDirectory: true },
   ];
