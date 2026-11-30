@@ -36,6 +36,7 @@ type PendingRequest = {
   sequence: number;
   dispatched: boolean;
   waitingForVideo: boolean;
+  dispatchedWorker?: number;
   callbacks: Callback[];
   timer: ReturnType<typeof setTimeout>;
 };
@@ -71,6 +72,7 @@ const dispatchRequests = (): void => {
       })[0];
     if (!next) return;
     next.dispatched = true;
+    next.dispatchedWorker = workerIndex;
     workerBusy[workerIndex] = true;
     workerCurrentFile[workerIndex] = next.msg.fileId;
     workers[workerIndex].postMessage(next.msg);
@@ -98,7 +100,11 @@ export const generateThumbnailUsingWorker = action(
   ): Promise<void> => {
     if (pending.has(file.id)) {
       const existing = pending.get(file.id)!;
-      if (priority === 'visible') existing.priority = 'visible';
+      if (priority === 'visible') {
+        existing.priority = 'visible';
+        // If still queued, its priority changes immediately; if decoding, it is already underway.
+        dispatchRequests();
+      }
       return new Promise<void>((resolve, reject) => {
         existing.callbacks.push((success) => (success ? resolve() : reject(new Error('Thumbnail generation failed'))));
       });
@@ -119,7 +125,13 @@ export const generateThumbnailUsingWorker = action(
         const request = pending.get(file.id);
         if (!request) return;
         // A timeout must not cancel an unrelated job: workers receive cancellation by exact ID.
-        for (const worker of workers) worker.postMessage({ type: 'cancel', fileId: file.id });
+        if (request.dispatchedWorker !== undefined) {
+          workers[request.dispatchedWorker].postMessage({ type: 'cancel', fileId: file.id });
+        }
+        if (request.dispatchedWorker !== undefined && workerCurrentFile[request.dispatchedWorker] === file.id) {
+          workerBusy[request.dispatchedWorker] = false;
+          workerCurrentFile[request.dispatchedWorker] = undefined;
+        }
         finishRequest(file.id, !timeoutReject);
       }, timeout);
       pending.set(file.id, {
