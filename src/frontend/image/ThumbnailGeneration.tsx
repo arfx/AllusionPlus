@@ -47,6 +47,7 @@ type Callback = (success: boolean) => void;
 
 const workers: Worker[] = [];
 let workerCreationError: Error | undefined;
+let workerListenerInstalled = false;
 const workerBusy: boolean[] = [];
 const workerCurrentFile: (ID | undefined)[] = [];
 const pending = new Map<ID, PendingRequest>();
@@ -188,6 +189,7 @@ export const generateThumbnailUsingWorker = action(
 export const useWorkerListener = () => {
   useEffect(() => {
     if (schedulerInitialized) return;
+    if (workerListenerInstalled) return;
     try {
       if (workers.length === 0) {
         for (let i = 0; i < NUM_THUMBNAIL_WORKERS; i++) {
@@ -197,6 +199,7 @@ export const useWorkerListener = () => {
         }
       }
       schedulerInitialized = true;
+      workerListenerInstalled = true;
     } catch (error) {
       workerCreationError = error instanceof Error ? error : new Error(String(error));
       console.error('Could not initialize thumbnail workers', workerCreationError);
