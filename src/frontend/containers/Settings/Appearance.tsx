@@ -93,6 +93,12 @@ export const Appearance = observer(() => {
         <Toggle checked={uiStore.upscaleSmallImages} onChange={uiStore.setUpscaleSmallImages}>
           Upscale small images
         </Toggle>
+        <Toggle
+          checked={uiStore.isSlideViewAnimationEnabled}
+          onChange={uiStore.setSlideViewAnimationEnabled}
+        >
+          Animate transition to Slide View
+        </Toggle>
         <RadioGroup
           orientation="horizontal"
           name="Scale images..."
