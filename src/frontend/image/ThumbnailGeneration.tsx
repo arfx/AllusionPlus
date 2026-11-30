@@ -47,8 +47,8 @@ type Callback = (success: boolean) => void;
 
 const workers: Worker[] = [];
 let workerCreationError: Error | undefined;
-const workerBusy = workers.map(() => false);
-const workerCurrentFile: (ID | undefined)[] = workers.map(() => undefined);
+const workerBusy: boolean[] = [];
+const workerCurrentFile: (ID | undefined)[] = [];
 const pending = new Map<ID, PendingRequest>();
 let nextSequence = 0;
 let schedulerInitialized = false;
