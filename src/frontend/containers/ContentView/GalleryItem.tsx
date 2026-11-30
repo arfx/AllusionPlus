@@ -175,8 +175,44 @@ export const MasonryCell = observer(
 
 // TODO: When a filename contains https://x/y/z.abc?323 etc., it can't be found
 // e.g. %2F should be %252F on filesystems. Something to do with decodeURI, but seems like only on the filename - not the whole path
-export const Thumbnail = observer(
+export 
+/**
+ * Derives thumbnail priority from the virtualized Masonry viewport.
+ * Visible cells are urgent; overscan cells are speculative. The scheduler
+ * reads these attributes so scrolling can reprioritize work without coupling
+ * it to React component lifetimes.
+ */
+const useThumbnailPriority = (fileId: string): 'visible' | 'prefetch' => {
+  const [priority, setPriority] = useState<'visible' | 'prefetch'>('visible');
+
+  useEffect(() => {
+    const gallery = document.querySelector('.masonry');
+    if (!gallery) return;
+
+    const update = () => {
+      const cell = gallery.querySelector<HTMLElement>(`[data-masonrycell] [data-file-id="${fileId}"]`)?.closest('[data-masonrycell]') as HTMLElement | null;
+      if (!cell) return;
+      const visible = cell.getBoundingClientRect();
+      const viewport = gallery.getBoundingClientRect();
+      const isVisible = visible.bottom > viewport.top && visible.top < viewport.bottom && visible.right > viewport.left && visible.left < viewport.right;
+      setPriority(isVisible ? 'visible' : 'prefetch');
+    };
+
+    update();
+    gallery.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      gallery.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [fileId]);
+
+  return priority;
+};
+
+const Thumbnail = observer(
   ({ file, mounted, forceNoThumbnail, hovered, scrubbing = false, scrubPosition = 0, galleryVideoPlaybackMode }: ItemProps) => {
+    const thumbnailPriority = useThumbnailPriority(file.id);
     const { uiStore, imageLoader } = useStore();
     const { thumbnailPath, isBroken } = file;
     const [isPlaying, setIsPlaying] = useState<boolean | undefined>(undefined);
@@ -202,7 +238,7 @@ export const Thumbnail = observer(
 
         if (useThumbnail) {
           //this line will throw an exception if the thumbnail generation gets rejected / throw
-          await imageLoader.ensureThumbnail(file);
+          await imageLoader.ensureThumbnail(file, thumbnailPriority);
           return getThumbnail(file);
         } else {
           const src = await imageLoader.getImageSrc(file);
