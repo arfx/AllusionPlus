@@ -1415,7 +1415,11 @@ class FileStore {
     const { uiStore, tagStore, extraPropertyStore } = this.rootStore;
     const criteria = uiStore.searchRootGroup.children;
     let files = this.explorerFiles.filter((file) => {
-      const matches = criteria.map((criterion) => {
+      const matchesCriterion = (criterion: ClientSearchGroup | ClientFileSearchCriteria): boolean => {
+        if (isClientSearchGroup(criterion)) {
+          const childMatches = criterion.children.map(matchesCriterion);
+          return childMatches.length === 0 || (criterion.conjunction === 'or' ? childMatches.some(Boolean) : childMatches.every(Boolean));
+        }
         if (criterion instanceof ClientStringSearchCriteria) {
           const value = String(
             criterion.key === 'name'
@@ -1466,7 +1470,8 @@ class FileStore {
           return criterion.operator.toLowerCase().includes('not') ? !matches : matches;
         }
         return true;
-      });
+      };
+      const matches = criteria.map(matchesCriterion);
       return criteria.length === 0 || (uiStore.searchRootGroup.conjunction === 'or' ? matches.some(Boolean) : matches.every(Boolean));
     });
 
