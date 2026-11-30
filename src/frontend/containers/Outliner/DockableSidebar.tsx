@@ -59,7 +59,7 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
     if (!source || !target) return current;
     const sourceIndex = source.panels.indexOf(panelId);
     source.panels.splice(sourceIndex, 1);
-    if (source.activePanel === panelId) source.activePanel = source.panels[Math.min(sourceIndex, source.panels.length - 1)];
+    if (source.activePanel === panelId) source.activePanel = source.panels[Math.min(sourceIndex, source.panels.length - 1)] ?? panelId;
     target.panels.splice(Math.max(0, Math.min(targetIndex, target.panels.length)), 0, panelId);
     target.activePanel = panelId;
     return { groups: groups.filter((group) => group.panels.length > 0) };
@@ -80,6 +80,7 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
     <div className="dockable-sidebar">
       <div className="dockable-sidebar-toolbar">
         <span>Panel groups</span>
+        <button type="button" onClick={() => setLayout((current) => ({ groups: [...current.groups, { id: `group-${Date.now()}`, title: `Group ${current.groups.length + 1}`, panels: [], activePanel: 'locations' }] }))} title="Add panel group">+</button>
         <button type="button" onClick={() => setLayout(DEFAULT_LAYOUT)} title="Restore default panel layout">↺</button>
       </div>
       <div className="dockable-sidebar-groups">
@@ -114,9 +115,9 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
               ))}
             </div>
             <div className="dockable-panel-content">
-              {PANEL_IDS.map((panelId) => (
+              {group.panels.map((panelId) => (
                 <div key={panelId} className="dockable-panel-view"
-                  style={{ display: group.activePanel === panelId && group.panels.includes(panelId) ? 'flex' : 'none' }}>
+                  style={{ display: group.activePanel === panelId ? 'flex' : 'none' }}>
                   {panels[panelId]}
                 </div>
               ))}
