@@ -2,7 +2,6 @@ import fse from 'fs-extra';
 import { action } from 'mobx';
 import path from 'path';
 import { useEffect } from 'react';
-import { recordPerfEvent, setPerfGauge } from '../../../common/perf';
 
 import { thumbnailFormat } from 'common/config';
 import { ID } from '../../api/id';
@@ -42,7 +41,6 @@ type PendingRequest = {
   callbacks: Callback[];
   timer: ReturnType<typeof setTimeout>;
   timedOut?: boolean;
-  timedOut?: boolean;
   cancelVideo?: () => void;
 };
 type Callback = (success: boolean) => void;
@@ -80,7 +78,6 @@ const dispatchRequests = (): void => {
     if (!next) return;
     next.dispatched = true;
     next.dispatchedWorker = workerIndex;
-    recordPerfEvent('thumbnail', 'dispatched');
     workerBusy[workerIndex] = true;
     workerCurrentFile[workerIndex] = next.msg.fileId;
     recordPerfEvent('thumbnail', 'dispatched');
@@ -136,7 +133,6 @@ export const generateThumbnailUsingWorker = action(
         const request = pending.get(file.id);
         if (!request) return;
         request.cancelVideo?.();
-        request.cancelVideo?.();
         // A timeout only releases the caller. An in-flight worker remains occupied
         // until its response arrives; otherwise repeated timeouts could exceed the pool limit.
         if (request.dispatchedWorker === undefined) {
@@ -160,8 +156,6 @@ export const generateThumbnailUsingWorker = action(
         timer,
       };
       pending.set(file.id, request);
-      setPerfGauge('thumbnail', 'pending', pending.size);
-      recordPerfEvent('thumbnail', priority === 'visible' ? 'visibleQueued' : 'prefetchQueued');
       setPerfGauge('thumbnail', 'pending', pending.size);
       recordPerfEvent('thumbnail', priority === 'visible' ? 'visibleQueued' : 'prefetchQueued');
 
