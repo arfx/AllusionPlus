@@ -85,7 +85,7 @@ const FileEditorsPanel = observer(({ className, dockable = false }: Partial<Mult
       type={activePanel.type}
       title={activePanel.title}
       dataOpen={activePanel.isOpen}
-      isDocked={dockable || uiStore.areFileEditorsDocked}
+      isDocked={dockable ? !uiStore.areFileEditorsDocked : uiStore.areFileEditorsDocked}
       onBlur={activePanel.onBlur}
       ignoreOnBlur={activePanel.ignoreOnBlur}
       onToggleDock={uiStore.toggleFileEditorsDocked}
