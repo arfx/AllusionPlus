@@ -43,6 +43,7 @@ import {
   CustomKeyDict,
 } from 'src/frontend/entities/SearchCriteria';
 import { ClientTag } from 'src/frontend/entities/Tag';
+import { normalizeBase } from 'common/core';
 
 import { IconButton, IconSet, Row, Tag } from 'widgets';
 
@@ -57,7 +58,7 @@ import { RowProps } from 'widgets/combobox/Grid';
 import ReactDOM from 'react-dom';
 
 const QuickSearchList = observer(() => {
-  const { uiStore, tagStore, locationStore } = useStore();
+  const { uiStore, tagStore, locationStore, extraPropertyStore } = useStore();
 
   const selection = useComputed(() => {
     const selectedItems: ClientTag[] = [];
@@ -130,11 +131,16 @@ const QuickSearchList = observer(() => {
       }
     }
 
-    const criteria = [
-      new ClientStringSearchCriteria(undefined, 'name', searchTerm, 'contains'),
-      new ClientStringSearchCriteria(undefined, 'absolutePath', searchTerm, 'contains'),
-      new ClientStringSearchCriteria(undefined, 'relativePath', searchTerm, 'contains'),
-    ];
+    const criteria: ClientFileSearchCriteria[] = pathOnly
+      ? [
+          new ClientStringSearchCriteria(undefined, 'absolutePath', searchTerm, 'contains'),
+          new ClientStringSearchCriteria(undefined, 'relativePath', searchTerm, 'contains'),
+        ]
+      : [
+          new ClientStringSearchCriteria(undefined, 'name', searchTerm, 'contains'),
+          new ClientStringSearchCriteria(undefined, 'absolutePath', searchTerm, 'contains'),
+          new ClientStringSearchCriteria(undefined, 'relativePath', searchTerm, 'contains'),
+        ];
 
     if (!pathOnly) {
       criteria.push(new ClientStringSearchCriteria(undefined, 'extension', searchTerm, 'contains'));
@@ -146,7 +152,7 @@ const QuickSearchList = observer(() => {
         }
       }
 
-      for (const property of uiStore.rootStore?.extraPropertyStore?.extraPropertiesList ?? []) {
+      for (const property of extraPropertyStore.extraPropertiesList) {
         if (property.name.toLocaleLowerCase().includes(normalizedQuery)) {
           criteria.push(new ClientExtraPropertySearchCriteria(
             undefined, 'extraProperties', [property.id, 0], 'existsInFile',
@@ -179,7 +185,7 @@ const QuickSearchList = observer(() => {
       criteria.map((criterion) => criterion.serialize(undefined)),
     );
     uiStore.addSearchCriterias(searchGroup);
-  }, [tagStore, uiStore]);
+  }, [extraPropertyStore, tagStore, uiStore]);
 
   const renderCreateOption = useRef((query: string, resetTextBox: () => void) => {
     const trimmedQuery = query.trim();
