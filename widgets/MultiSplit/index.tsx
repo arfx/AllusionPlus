@@ -19,6 +19,7 @@ interface MultiSplitProps {
 }
 
 const ORDER_STORAGE_KEY = 'allusion-multisplit-panel-order-v1';
+const DND_TYPE = 'application/x-allusion-multisplit-panel';
 
 const MultiSplit: React.FC<MultiSplitProps> = ({
   children,
@@ -45,43 +46,59 @@ const MultiSplit: React.FC<MultiSplitProps> = ({
     [heights, setHeights],
   );
 
-  const childList = React.Children.toArray(children) as React.ReactElement<React.PropsWithChildren<MultiSplitPaneProps>>[];
-  const originalIds = useMemo(() => childList.map((child, index) => String(child.props.id ?? child.key ?? index)), [children]);
+  const childList = React.Children.toArray(children) as React.ReactElement<
+    React.PropsWithChildren<MultiSplitPaneProps>
+  >[];
+  const originalIds = useMemo(
+    () => childList.map((child, index) => String(child.props.id ?? child.key ?? index)),
+    [children],
+  );
   const [storedOrder, setStoredOrder] = useState<string[]>(() => {
     try {
       const value = localStorage.getItem(ORDER_STORAGE_KEY);
-      return value ? JSON.parse(value) as string[] : originalIds;
-    } catch { return originalIds; }
+      return value ? (JSON.parse(value) as string[]) : originalIds;
+    } catch {
+      return originalIds;
+    }
   });
-  const [draggedId, setDraggedId] = useState<string | null>(null);
+
   useEffect(() => {
     const valid = storedOrder.filter((id) => originalIds.includes(id));
     const missing = originalIds.filter((id) => !valid.includes(id));
     const next = [...valid, ...missing];
-    if (next.join('|') !== storedOrder.join('|')) setStoredOrder(next);
-    try { localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
+    if (next.join('|') !== storedOrder.join('|')) {
+      setStoredOrder(next);
+    }
+    try {
+      localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Local storage may be unavailable.
+    }
   }, [storedOrder, originalIds]);
 
-  const orderedChildren = childList.map((child, index) => ({ child, index, id: originalIds[index] }))
+  const orderedChildren = childList
+    .map((child, index) => ({ child, index, id: originalIds[index] }))
     .sort((a, b) => storedOrder.indexOf(a.id) - storedOrder.indexOf(b.id));
-  // Collapsed sections collect at the bottom, matching the original MultiSplit design intent.
-  const displayChildren = [...orderedChildren.filter(({ index }) => expansion[index]), ...orderedChildren.filter(({ index }) => !expansion[index])];
-  const reorder = (targetId: string) => {
-    if (!draggedId || draggedId === targetId) return;
+  const lastExpandedPanelIndex = expansion.lastIndexOf(true);
+
+  const reorder = (sourceId: string, targetId: string) => {
+    if (!sourceId || sourceId === targetId) {
+      return;
+    }
     setStoredOrder((current) => {
-      const next = current.filter((id) => id !== draggedId);
+      const next = current.filter((id) => id !== sourceId);
       const targetIndex = next.indexOf(targetId);
-      next.splice(Math.max(0, targetIndex), 0, draggedId);
+      if (targetIndex < 0) {
+        return current;
+      }
+      next.splice(targetIndex, 0, sourceId);
       return next;
     });
   };
 
   return (
     <div className="multi-split multi-scroll">
-      {displayChildren.map(({ child: typedChild, index, id }) => {
-        const typedChild = child as React.ReactElement<
-          React.PropsWithChildren<MultiSplitPaneProps>
-        >;
+      {orderedChildren.map(({ child: typedChild, index, id }) => {
         const isOnlyExpanded = expansion.every((e, i) => e === (i === index ? true : false));
         const paneProps: Partial<MultiSplitPaneProps> = {
           setCollapsed: (isCollapsed: boolean) => handleToggleExpansion(index, !isCollapsed),
@@ -101,29 +118,30 @@ const MultiSplit: React.FC<MultiSplitProps> = ({
                 draggable: true,
                 onDragStart: (event: React.DragEvent<HTMLDivElement>) => {
                   typedChild.props.headerProps?.onDragStart?.(event);
-                  event.dataTransfer.setData('application/x-allusion-multisplit-panel', id);
+                  event.dataTransfer.setData(DND_TYPE, id);
                   event.dataTransfer.effectAllowed = 'move';
-                  setDraggedId(id);
                 },
                 onDragOver: (event: React.DragEvent<HTMLDivElement>) => {
                   typedChild.props.headerProps?.onDragOver?.(event);
-                  if (event.dataTransfer.types.includes('application/x-allusion-multisplit-panel')) event.preventDefault();
+                  if (event.dataTransfer.types.includes(DND_TYPE)) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                  }
                 },
                 onDrop: (event: React.DragEvent<HTMLDivElement>) => {
                   typedChild.props.headerProps?.onDrop?.(event);
-                  if (event.dataTransfer.types.includes('application/x-allusion-multisplit-panel')) {
+                  const sourceId = event.dataTransfer.getData(DND_TYPE);
+                  if (sourceId) {
                     event.preventDefault();
-                    reorder(id);
+                    reorder(sourceId, id);
                   }
-                  setDraggedId(null);
                 },
-                onDragEnd: () => setDraggedId(null),
                 title: 'Drag to reorder panel',
               },
             })}
           </React.Fragment>
         );
-      }) || null}
+      })}
     </div>
   );
 };
