@@ -138,7 +138,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
         path,
         includeSubfolders,
         index: explorerBookmarkStore.bookmarks.length,
-      });
+      }).catch((error) => console.error('Could not save Explorer folder bookmark', path, error));
     } catch (error) {
       console.error('Could not save Explorer folder bookmark', path, error);
     }
@@ -267,7 +267,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
                 path: entry.path,
                 includeSubfolders,
                 index: explorerBookmarkStore.bookmarks.length,
-              });
+              }).catch((error) => console.error('Could not save Explorer folder bookmark', entry.path, error));
             } catch (error) {
               console.error('Could not save Explorer folder bookmark', entry.path, error);
             }
