@@ -142,7 +142,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
             onDeselect(lastExplicitTag);
           }
         }
-      } else if (e.key === 'Tab') {
+      } else if (e.key === 'Tab' && suggestionsEnabled) {
         handleTabTagAutocomplete(e);
       } else if (e.key === 'Escape') {
         e.preventDefault();
@@ -151,7 +151,11 @@ const TagSelector = observer((props: TagSelectorProps) => {
         inputRef.current?.blur();
       } else {
         handleGalleryInput(e);
-        handleGridFocus(e);
+        // When suggestions are disabled, the hidden grid must not handle
+        // keyboard navigation (Enter could activate an invisible option).
+        if (suggestionsEnabled) {
+          handleGridFocus(e);
+        }
       }
     },
     [
@@ -161,6 +165,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
       handleTabTagAutocomplete,
       handleGalleryInput,
       handleGridFocus,
+      suggestionsEnabled,
     ],
   );
 
