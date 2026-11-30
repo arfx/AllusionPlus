@@ -127,6 +127,7 @@ export const generateThumbnailUsingWorker = action(
       const timer = setTimeout(() => {
         const request = pending.get(file.id);
         if (!request) return;
+        request.cancelVideo?.();
         // A timeout must not cancel an unrelated job: workers receive cancellation by exact ID.
         if (request.dispatchedWorker !== undefined) {
           cancelledFileIds.add(file.id);
@@ -150,18 +151,23 @@ export const generateThumbnailUsingWorker = action(
       pending.set(file.id, request);
 
       if (isFileExtensionVideo(file.extension)) {
+        let videoCancelled = false;
+        request.cancelVideo = () => { videoCancelled = true; };
         generateVideoThumbnailBitmap(file.absolutePath)
           .then((bitmap) => {
             const request = pending.get(file.id);
-            if (!request) {
+            if (!request || videoCancelled) {
               bitmap.close();
               return;
             }
+            request.cancelVideo = undefined;
             request.msg.imageBitmap = bitmap;
             request.waitingForVideo = false;
             dispatchRequests();
           })
-          .catch((error) => finishRequest(file.id, false));
+          .catch((error) => {
+            if (!videoCancelled) finishRequest(file.id, false);
+          });
       }
       dispatchRequests();
     });
