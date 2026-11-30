@@ -23,7 +23,7 @@ const normalizeLayout = (candidate: unknown): SidebarLayout => {
         seen.add(id); return true;
       });
       return { id: group.id, title: '', panels, activePanel: panels.includes(group.activePanel) ? group.activePanel : panels[0],
-        height: Number.isFinite(group.height) ? Math.max(15, Math.min(85, group.height)) : undefined };
+        height: typeof group.height === 'number' && Number.isFinite(group.height) ? Math.max(15, Math.min(85, group.height)) : undefined };
     }).filter((group) => group.panels.length > 0);
   const missing = PANEL_IDS.filter((id) => !seen.has(id));
   if (!groups.length) return DEFAULT_LAYOUT;
