@@ -1492,6 +1492,23 @@ class UiStore {
     }
   }
 
+  @action.bound removeSearchCriteriaByKey(key: string): void {
+    const matchingCriteria = this.searchRootGroup.children.filter(
+      (criterion) => criterion instanceof ClientFileSearchCriteria && criterion.key === key,
+    );
+    matchingCriteria.forEach((criterion) => {
+      criterion.dispose();
+      this.searchRootGroup.children.remove(criterion);
+    });
+    if (matchingCriteria.length > 0) {
+      if (this.searchRootGroup.children.length > 0) {
+        this.viewQueryContent();
+      } else {
+        this.viewAllContent();
+      }
+    }
+  }
+
   @action.bound replaceSearchCriteria(query: Exclude<ClientFileSearchCriteria, 'key'>): void {
     this.replaceSearchCriterias([query]);
     if (query instanceof ClientTagSearchCriteria) {
