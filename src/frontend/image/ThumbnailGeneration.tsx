@@ -22,16 +22,15 @@ export interface IThumbnailMessageResponse {
   thumbnailPath: string;
 }
 
-// TODO: Look into NativeImage operators: https://www.electronjs.org/docs/api/native-image#imageresizeoptions
-
-// Centralized bounded thumbnail scheduler. The main thread owns queueing,
-// while each worker performs exactly one decode at a time.
+// A centralized, bounded worker pool. All requests are queued here so
+// visible work can overtake speculative prefetch work.
 const NUM_THUMBNAIL_WORKERS = 4;
 const MAX_PENDING_REQUESTS = 2048;
 const REQUEST_TIMEOUT_MS = 30000;
 
 type ThumbnailPriority = 'visible' | 'prefetch';
 type Callback = (success: boolean) => void;
+
 type PendingRequest = {
   msg: IThumbnailMessage;
   priority: ThumbnailPriority;
@@ -48,18 +47,20 @@ type PendingRequest = {
 const workers: Worker[] = [];
 const workerBusy: boolean[] = [];
 const workerCurrentFile: (ID | undefined)[] = [];
-let workerCreationError: Error | undefined;
-let workerListenerInstalled = false;
 const pending = new Map<ID, PendingRequest>();
 let nextSequence = 0;
 let schedulerInitialized = false;
+let workerListenerInstalled = false;
+let workerCreationError: Error | undefined;
 
 const finishRequest = (fileId: ID, success: boolean): void => {
   const request = pending.get(fileId);
   if (!request) return;
   clearTimeout(request.timer);
   pending.delete(fileId);
-  if (!request.timedOut) request.callbacks.forEach((callback) => callback(success));
+  if (!request.timedOut) {
+    request.callbacks.forEach((callback) => callback(success));
+  }
   recordPerfEvent('thumbnail', success ? 'requestCompleted' : 'requestFailed');
   setPerfGauge('thumbnail', 'pending', pending.size);
   dispatchRequests();
@@ -67,14 +68,17 @@ const finishRequest = (fileId: ID, success: boolean): void => {
 
 const dispatchRequests = (): void => {
   if (!schedulerInitialized || workerCreationError) return;
+
   for (let workerIndex = 0; workerIndex < workers.length; workerIndex++) {
     if (workerBusy[workerIndex]) continue;
+
     const next = [...pending.values()]
       .filter((request) => !request.dispatched && !request.waitingForVideo)
       .sort((a, b) => {
         if (a.priority !== b.priority) return a.priority === 'visible' ? -1 : 1;
         return a.sequence - b.sequence;
       })[0];
+
     if (!next) return;
     next.dispatched = true;
     next.dispatchedWorker = workerIndex;
@@ -89,12 +93,11 @@ const handleWorkerResponse = (workerIndex: number, fileId: ID, success: boolean)
   workerBusy[workerIndex] = false;
   workerCurrentFile[workerIndex] = undefined;
   finishRequest(fileId, success);
-  dispatchRequests();
 };
 
 /**
- * Generates a thumbnail in a worker. Multiple callers for the same file share
- * one request; visible requests can promote queued prefetch requests.
+ * Generate one thumbnail. Concurrent requests for the same file are shared.
+ * Visible requests take precedence over queued prefetch requests.
  */
 export const generateThumbnailUsingWorker = action(
   async (
@@ -104,16 +107,14 @@ export const generateThumbnailUsingWorker = action(
     timeout = REQUEST_TIMEOUT_MS,
     priority: ThumbnailPriority = 'visible',
   ): Promise<void> => {
-    if (pending.has(file.id)) {
+    const existing = pending.get(file.id);
+    if (existing) {
       recordPerfEvent('thumbnail', 'deduplicated');
-      const existing = pending.get(file.id)!;
-      if (priority === 'visible') {
-        existing.priority = 'visible';
-        // If still queued, its priority changes immediately; if decoding, it is already underway.
-        dispatchRequests();
-      }
+      if (priority === 'visible') existing.priority = 'visible';
       return new Promise<void>((resolve, reject) => {
-        existing.callbacks.push((success) => (success ? resolve() : reject(new Error('Thumbnail generation failed'))));
+        existing.callbacks.push((success) =>
+          success ? resolve() : reject(new Error('Thumbnail generation failed')),
+        );
       });
     }
 
@@ -129,99 +130,112 @@ export const generateThumbnailUsingWorker = action(
         thumbnailFormat,
         fileId: file.id,
       };
-      const timer = setTimeout(() => {
-        const request = pending.get(file.id);
-        if (!request) return;
-        request.cancelVideo?.();
-        // A timeout only releases the caller. An in-flight worker remains occupied
-        // until its response arrives; otherwise repeated timeouts could exceed the pool limit.
-        if (!request.dispatched && request.waitingForVideo) {
-          finishRequest(file.id, !timeoutReject);
-        } else if (request.dispatchedWorker === undefined) {
-          finishRequest(file.id, !timeoutReject);
-        } else {
-          request.timedOut = true;
-          request.callbacks.forEach((callback) => callback(!timeoutReject));
-          request.callbacks = [];
-          clearTimeout(request.timer);
-          // Keep the worker slot and request entry until the decoder returns.
-          // The late response performs the actual scheduler cleanup.
-        }
-      }, timeout);
+
       const request: PendingRequest = {
         msg,
         priority,
         sequence: nextSequence++,
         dispatched: false,
         waitingForVideo: isFileExtensionVideo(file.extension),
-        callbacks: [(success) => (success ? resolve() : reject(new Error('Thumbnail generation failed')))],
-        timer,
+        callbacks: [
+          (success) =>
+            success ? resolve() : reject(new Error('Thumbnail generation failed')),
+        ],
+        timer: undefined as unknown as ReturnType<typeof setTimeout>,
       };
+
+      request.timer = setTimeout(() => {
+        const current = pending.get(file.id);
+        if (!current) return;
+        current.cancelVideo?.();
+
+        // Do not free an active worker on timeout; its decoder is not cancellable.
+        // Freeing it early would allow unbounded concurrent decoding under repeated timeouts.
+        if (current.dispatchedWorker === undefined) {
+          finishRequest(file.id, !timeoutReject);
+        } else {
+          current.timedOut = true;
+          current.callbacks.forEach((callback) => callback(!timeoutReject));
+          current.callbacks = [];
+          clearTimeout(current.timer);
+        }
+      }, timeout);
+
       pending.set(file.id, request);
       setPerfGauge('thumbnail', 'pending', pending.size);
       recordPerfEvent('thumbnail', priority === 'visible' ? 'visibleQueued' : 'prefetchQueued');
 
       if (isFileExtensionVideo(file.extension)) {
-        let videoCancelled = false;
-        request.cancelVideo = () => { videoCancelled = true; };
+        let cancelled = false;
+        request.cancelVideo = () => {
+          cancelled = true;
+        };
         generateVideoThumbnailBitmap(file.absolutePath)
           .then((bitmap) => {
-            const request = pending.get(file.id);
-            if (!request || videoCancelled) {
+            const current = pending.get(file.id);
+            if (!current || cancelled) {
               bitmap.close();
               return;
             }
-            request.cancelVideo = undefined;
-            request.msg.imageBitmap = bitmap;
-            request.waitingForVideo = false;
+            current.cancelVideo = undefined;
+            current.msg.imageBitmap = bitmap;
+            current.waitingForVideo = false;
             dispatchRequests();
           })
-          .catch((error) => {
-            if (!videoCancelled) finishRequest(file.id, false);
+          .catch(() => {
+            if (!cancelled) finishRequest(file.id, false);
           });
       }
+
       dispatchRequests();
     });
   },
 );
 
-/** Install worker listeners once; responses release the worker slot and the next request. */
-export const useWorkerListener = () => {
+/** Install the app-wide worker pool once; React remounts must not terminate in-flight jobs. */
+export const useWorkerListener = (): void => {
   useEffect(() => {
-    if (schedulerInitialized) return;
     if (workerListenerInstalled) return;
+
     try {
-      if (workers.length === 0) {
-        for (let i = 0; i < NUM_THUMBNAIL_WORKERS; i++) {
-          workers.push(new Worker(new URL('src/frontend/workers/thumbnailGenerator.worker', import.meta.url)));
-          workerBusy.push(false);
-          workerCurrentFile.push(undefined);
-        }
+      for (let i = 0; i < NUM_THUMBNAIL_WORKERS; i++) {
+        const worker = new Worker(
+          new URL('src/frontend/workers/thumbnailGenerator.worker', import.meta.url),
+        );
+        workers.push(worker);
+        workerBusy.push(false);
+        workerCurrentFile.push(undefined);
       }
-      schedulerInitialized = true;
-      workerListenerInstalled = true;
     } catch (error) {
       workerCreationError = error instanceof Error ? error : new Error(String(error));
       console.error('Could not initialize thumbnail workers', workerCreationError);
-      const failedRequests = Array.from(pending.keys());
-      failedRequests.forEach((fileId) => finishRequest(fileId, false));
+      for (const fileId of Array.from(pending.keys())) finishRequest(fileId, false);
       return;
     }
+
     workers.forEach((worker, workerIndex) => {
       worker.onmessage = (event: MessageEvent<IThumbnailMessageResponse>) => {
-        handleWorkerResponse(workerIndex, event.data.fileId, Boolean(event.data.thumbnailPath));
+        handleWorkerResponse(
+          workerIndex,
+          event.data.fileId,
+          Boolean(event.data.thumbnailPath),
+        );
       };
       worker.onerror = (error) => {
         console.error('Could not generate thumbnail', `worker ${workerIndex}`, error);
         const fileId = workerCurrentFile[workerIndex];
-        if (fileId !== undefined) handleWorkerResponse(workerIndex, fileId, false);
-        else {
+        if (fileId !== undefined) {
+          handleWorkerResponse(workerIndex, fileId, false);
+        } else {
           workerBusy[workerIndex] = false;
           dispatchRequests();
         }
       };
     });
-    return undefined;
+
+    workerListenerInstalled = true;
+    schedulerInitialized = true;
+    dispatchRequests();
   }, []);
 };
 
