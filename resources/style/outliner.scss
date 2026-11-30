@@ -317,3 +317,21 @@
 .dockable-panel-tabs { cursor: pointer; }
 .dockable-panel-group.collapsed { min-height: 1.75rem; }
 .dockable-panel-group.collapsed .dockable-panel-tabs { border-bottom: 0; }
+
+
+/* Keep the original TagsPanel header and tree functional inside the dockable flex layout. */
+.dockable-panel-view > .dockable-tags-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dockable-tags-panel > div:last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}

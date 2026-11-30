@@ -19,7 +19,7 @@ const Outliner = () => {
             locations: <LocationsPanel />,
             explorer: <ExplorerPanel />,
             'saved-searches': <SavedSearchesPanel />,
-            tags: <TagsPanel />,
+            tags: <TagsPanel className="dockable-tags-panel" />,
           }} />
         ) : (
           <MultiSplit
