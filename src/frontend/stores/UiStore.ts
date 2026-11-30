@@ -188,6 +188,7 @@ type PersistentPreferenceFields =
   | 'outlinerExpansion'
   | 'outlinerHeights'
   | 'explorerIncludeSubfolders'
+  | 'explorerSearchInSelectedFolder'
   | 'slideInspectorWidth'
   | 'overviewInspectorWidth'
   | 'recentlyUsedTagsMaxLength'
@@ -238,6 +239,8 @@ class UiStore {
   readonly outlinerHeights = observable<number>([200, 200, 200, 200, 200]);
   @observable explorerCurrentDirectory: string = '';
   @observable explorerIncludeSubfolders: boolean = false;
+  /** Restrict path searches to the currently selected Explorer folder. Off preserves global search. */
+  @observable explorerSearchInSelectedFolder: boolean = false;
   @observable slideInspectorWidth: number = UiStore.MIN_INSPECTOR_WIDTH;
   @observable overviewInspectorWidth: number = UiStore.MIN_INSPECTOR_WIDTH;
   /** Whether to show the tags on images in the content view */
@@ -1761,6 +1764,10 @@ class UiStore {
     this.explorerIncludeSubfolders = value;
   }
 
+  @action.bound setExplorerSearchInSelectedFolder(value: boolean): void {
+    this.explorerSearchInSelectedFolder = value;
+  }
+
   @action.bound setOutlinerHeights(newVal: number[]): void {
     const values = newVal.length === 4
       ? [newVal[0], 200, newVal[1], newVal[2], newVal[3]]
@@ -1958,6 +1965,7 @@ class UiStore {
         this.isThumbnailResolutionOverlayEnabled = Boolean(prefs.isThumbnailResolutionOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.isAnimatedThumbnailBadgeEnabled = Boolean(prefs.isAnimatedThumbnailBadgeEnabled ?? true);
         this.isSearchbarSuggestionsEnabled = Boolean(prefs.isSearchbarSuggestionsEnabled ?? true);
+        this.explorerSearchInSelectedFolder = Boolean(prefs.explorerSearchInSelectedFolder ?? false);
         this.areFileEditorsDocked = Boolean(prefs.areFileEditorsDocked ?? false);
         this.isFileTagsEditorOpen = Boolean(prefs.isFileTagsEditorOpen ?? false);
         this.isClearTagSelectorsOnSelectEnabled = Boolean(prefs.isClearTagSelectorsOnSelectEnabled ?? false); // eslint-disable-line prettier/prettier

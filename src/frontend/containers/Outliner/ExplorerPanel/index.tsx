@@ -431,6 +431,13 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
             tooltip="Include files from all nested subfolders. The active state is highlighted."
           />
           <ToolbarButton
+            icon={IconSet.SEARCH}
+            text={uiStore.explorerSearchInSelectedFolder ? "Search in folder: ON" : "Search in folder: OFF"}
+            pressed={uiStore.explorerSearchInSelectedFolder}
+            onClick={() => uiStore.setExplorerSearchInSelectedFolder(!uiStore.explorerSearchInSelectedFolder)}
+            tooltip="Limit path searches to the currently selected folder. Off keeps path searches global."
+          />
+          <ToolbarButton
             icon={IconSet.PLUS}
             text="Bookmark folder"
             onClick={bookmarkCurrentFolder}

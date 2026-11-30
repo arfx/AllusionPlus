@@ -4,6 +4,9 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../../contexts/StoreContext';
 import { RendererMessenger } from '../../../ipc/renderer';
 import { EXPLORER_REVEAL_FOLDER } from '../../entities/ExplorerBookmark';
+import { EXPLORER_COMPUTER_ROOT } from '../../../ipc/messages';
+import { ClientSearchGroup } from 'src/frontend/entities/SearchItem';
+import { generateId } from 'src/api/id';
 const SEARCHBAR_ID = 'toolbar-searchbar';
 
 const Searchbar = observer(() => {
@@ -84,30 +87,39 @@ const QuickSearchList = observer(() => {
     }
   });
 
+  const navigateToExplorerPath = useCallback(async (path: string, resetTextBox?: () => void) => {
+    try {
+      await RendererMessenger.explorerReadDirectory(path, locationStore.enabledExtensions);
+      resetTextBox?.();
+      uiStore.removeSearchCriteriaByKey('absolutePath');
+      uiStore.setExplorerCurrentDirectory(path);
+      const expansion = uiStore.outlinerExpansion.slice();
+      expansion[1] = true;
+      uiStore.setOutlinerExpansion(expansion);
+      if (!uiStore.isOutlinerOpen) uiStore.toggleOutliner();
+      window.dispatchEvent(new CustomEvent(EXPLORER_REVEAL_FOLDER, {
+        detail: { includeSubfolders: uiStore.explorerIncludeSubfolders },
+      }));
+    } catch (error) {
+      console.warn('Could not open path in Explorer', path, error);
+    }
+  }, [locationStore, uiStore]);
+
+  const handlePathPaste = useCallback((event: React.ClipboardEvent<HTMLInputElement>) => {
+    const pastedPath = event.clipboardData.getData('text').trim().replace(/^"|"$/g, '');
+    const isAbsolutePath = /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(pastedPath);
+    if (!isAbsolutePath) return;
+    event.preventDefault();
+    void navigateToExplorerPath(pastedPath);
+  }, [navigateToExplorerPath]);
+
   const renderCreateOption = useRef((query: string, resetTextBox: () => void) => {
     const trimmedQuery = query.trim();
     const pathSearchMatch = /^path:(.*)$/i.exec(trimmedQuery);
     const pathSearchQuery = pathSearchMatch?.[1]?.trim() ?? '';
     const isPathSearch = !!pathSearchMatch;
     const isAbsolutePath = !isPathSearch && /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(trimmedQuery);
-    const openExplorerPath = async () => {
-      const path = trimmedQuery;
-      try {
-        await RendererMessenger.explorerReadDirectory(path, locationStore.enabledExtensions);
-        resetTextBox();
-        uiStore.removeSearchCriteriaByKey('absolutePath');
-        uiStore.setExplorerCurrentDirectory(path);
-        const expansion = uiStore.outlinerExpansion.slice();
-        expansion[1] = true;
-        uiStore.setOutlinerExpansion(expansion);
-        if (!uiStore.isOutlinerOpen) uiStore.toggleOutliner();
-        window.dispatchEvent(new CustomEvent(EXPLORER_REVEAL_FOLDER, {
-          detail: { includeSubfolders: uiStore.explorerIncludeSubfolders },
-        }));
-      } catch (error) {
-        console.warn('Could not open path in Explorer', path, error);
-      }
-    };
+    const openExplorerPath = () => navigateToExplorerPath(trimmedQuery, resetTextBox);
     const searchValue = isPathSearch ? pathSearchQuery : query;
     return [
       ...(isAbsolutePath ? [
@@ -121,7 +133,20 @@ const QuickSearchList = observer(() => {
           value={`Search in file paths for "${searchValue}"`}
           onClick={() => {
             resetTextBox();
-            if (searchValue) uiStore.addSearchCriteria(new ClientStringSearchCriteria(undefined, 'absolutePath', searchValue));
+            if (!searchValue) return;
+            const selectedFolder = uiStore.explorerCurrentDirectory;
+            const useFolderScope = uiStore.explorerSearchInSelectedFolder && selectedFolder && selectedFolder !== EXPLORER_COMPUTER_ROOT;
+            if (useFolderScope) {
+              const folderPrefix = /[\\/]$/.test(selectedFolder) ? selectedFolder : selectedFolder + (selectedFolder.includes('\\') ? '\\' : '/');
+              const folderScope = new ClientStringSearchCriteria(undefined, 'absolutePath', folderPrefix, 'startsWithIgnoreCase');
+              const pathQuery = new ClientStringSearchCriteria(undefined, 'absolutePath', searchValue);
+              uiStore.addSearchCriterias(new ClientSearchGroup(generateId(), 'Folder search', 'and', [
+                folderScope.serialize(undefined),
+                pathQuery.serialize(undefined),
+              ]));
+            } else {
+              uiStore.addSearchCriteria(new ClientStringSearchCriteria(undefined, 'absolutePath', searchValue));
+            }
           }}
         />,
       ] : []),
@@ -141,7 +166,20 @@ const QuickSearchList = observer(() => {
           value={`Search in file paths for "${query}"`}
           onClick={() => {
             resetTextBox();
-            uiStore.addSearchCriteria(new ClientStringSearchCriteria(undefined, 'absolutePath', query));
+            if (!query) return;
+            const selectedFolder = uiStore.explorerCurrentDirectory;
+            const useFolderScope = uiStore.explorerSearchInSelectedFolder && selectedFolder && selectedFolder !== EXPLORER_COMPUTER_ROOT;
+            if (useFolderScope) {
+              const folderPrefix = /[\\/]$/.test(selectedFolder) ? selectedFolder : selectedFolder + (selectedFolder.includes('\\') ? '\\' : '/');
+              const folderScope = new ClientStringSearchCriteria(undefined, 'absolutePath', folderPrefix, 'startsWithIgnoreCase');
+              const pathQuery = new ClientStringSearchCriteria(undefined, 'absolutePath', query);
+              uiStore.addSearchCriterias(new ClientSearchGroup(generateId(), 'Folder search', 'and', [
+                folderScope.serialize(undefined),
+                pathQuery.serialize(undefined),
+              ]));
+            } else {
+              uiStore.addSearchCriteria(new ClientStringSearchCriteria(undefined, 'absolutePath', query));
+            }
           }}
         />,
       ] : []),
@@ -174,6 +212,7 @@ const QuickSearchList = observer(() => {
       ignoreOnBlur={ingnoreOnBlur}
       renderCreateOption={renderCreateOption}
       suggestionsEnabled={uiStore.isSearchbarSuggestionsEnabled}
+      onPaste={handlePathPaste}
       extraIconButtons={<SearchMatchButton disabled={selection.get().length < 2} />}
     />
   );

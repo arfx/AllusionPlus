@@ -37,6 +37,7 @@ export interface TagSelectorProps {
   onClear: () => void;
   disabled?: boolean;
   suggestionsEnabled?: boolean;
+  onPaste?: (event: React.ClipboardEvent<HTMLInputElement>) => void;
   extraIconButtons?: ReactElement;
   renderCreateOption?: (
     inputText: string,
@@ -65,6 +66,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
     onClear,
     disabled,
     suggestionsEnabled = true,
+    onPaste,
     extraIconButtons,
     renderCreateOption,
     multiline,
@@ -250,6 +252,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
                 value={query}
                 aria-autocomplete="list"
                 onChange={handleChange}
+                onPaste={onPaste}
                 onKeyDown={handleKeyDown}
                 onKeyUp={handleKeyUp}
                 aria-controls={gridId}
