@@ -89,14 +89,18 @@ const TagsPanel = (props: Partial<MultiSplitPaneProps>) => {
     }
   });
 
-  return (
+  const { className, ...treeProps } = props;
+
+  const content = (
     <>
-      <TagsTree onKeyDown={handleShortcuts} {...props} />
+      <TagsTree onKeyDown={handleShortcuts} {...treeProps} />
       <TagPropertiesEditor />
       <TagMerge />
       <TagsMoveTo />
     </>
   );
+
+  return className ? <div className={className}>{content}</div> : content;
 };
 
 export default TagsPanel;

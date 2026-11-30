@@ -319,7 +319,7 @@
 .dockable-panel-group.collapsed .dockable-panel-tabs { border-bottom: 0; }
 
 
-/* Keep the original TagsPanel header and tree functional inside the dockable flex layout. */
+/* Keep the complete TagsPanel and its original virtualized tree sized inside a dockable group. */
 .dockable-panel-view > .dockable-tags-panel {
   display: flex;
   flex: 1 1 auto;
@@ -330,9 +330,22 @@
   overflow: hidden;
 }
 
-.dockable-tags-panel > div:last-child {
+.dockable-tags-panel > .section {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
+}
+
+.dockable-tags-panel > .section > .collapse {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   overflow: auto;
 }
 
