@@ -40,6 +40,13 @@ const PopupWindow: React.FC<PopupWindowProps> = (props) => {
 
     if (props.closeOnEscape) {
       externalWindow.addEventListener('keydown', (e) => {
+        const target = e.target as HTMLElement | null;
+        // Do not close the popup while the user is typing in an editable field.
+        if (
+          target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')
+        ) {
+          return;
+        }
         if (e.key === 'Escape' || e.key === props.additionalCloseKey) {
           props.onClose();
         }
