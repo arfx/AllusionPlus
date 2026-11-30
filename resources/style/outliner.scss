@@ -390,3 +390,13 @@
   display: flex;
   opacity: 1;
 }
+
+
+/* Keep the Saved Searches title and toolbar fixed while its list scrolls,
+   matching the Tags panel header behavior. */
+#outliner-content header.saved-searches-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex: 0 0 1.5rem;
+}
