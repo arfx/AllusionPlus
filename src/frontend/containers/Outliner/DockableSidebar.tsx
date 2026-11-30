@@ -29,7 +29,7 @@ const normalizeLayout = (candidate: unknown): SidebarLayout => {
   const missing = PANEL_IDS.filter((id) => !seen.has(id));
   if (!groups.length) return DEFAULT_LAYOUT;
   if (missing.includes('file-editors')) {
-    groups.push({ id: 'file-editing', title: '', panels: ['file-editors'], activePanel: 'file-editors', height: 20 });
+    groups.push({ id: 'file-editing', title: '', panels: ['file-editors'], activePanel: 'file-editors', height: 20, collapsed: false });
   }
   const otherMissing = missing.filter((id) => id !== 'file-editors');
   if (otherMissing.length) groups[0].panels.push(...otherMissing);

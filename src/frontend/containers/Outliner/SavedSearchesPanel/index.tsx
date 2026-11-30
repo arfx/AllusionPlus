@@ -494,7 +494,7 @@ const FolderBookmarks = observer(({ onEdit, onDelete }: IFolderBookmarksProps) =
             setBookmarks(ordered);
             draggedBookmark.current = null;
           }}
-          onDragEnd={() => { draggedBookmark.current = null; }}
+          onDragEnd={() => { draggedBookmark.current = null; }}>
           <div className="label">
             <div className="default_caret" aria-hidden="true" style={{ visibility: 'hidden' }} />
             <div

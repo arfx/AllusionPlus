@@ -175,6 +175,7 @@ type PersistentPreferenceFields =
   | 'galleryVideoPlaybackMode'
   | 'showTreeConnectorLines'
   | 'isDockableSidebarEnabled'
+  | 'areSidebarActionIconsAlwaysVisible'
   | 'hotkeyMap'
   | 'thumbnailTagOverlayMode'
   | 'inheritedTagsVisibilityMode'
