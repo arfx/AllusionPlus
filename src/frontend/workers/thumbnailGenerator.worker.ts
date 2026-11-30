@@ -14,7 +14,7 @@ const generateThumbnailData = async (
   let img: ImageBitmap | null = null;
   let canvas: OffscreenCanvas | null = null;
   let thumbBlob: Blob | null = null;
-  let ownsImageBitmap = imageBitmap === undefined;
+  let ownsImageBitmap = false;
   const operationStartedAt = performance.now();
   recordPerfEvent('thumbnail', 'decodeStarted');
 
