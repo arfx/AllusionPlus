@@ -71,6 +71,7 @@ export const MasonryCell = observer(
       <>
         <div
           className={`thumbnail${file.isBroken ? ' thumbnail-broken' : ''}`}
+          style={{ position: 'relative' }}
           onClick={eventManager.select}
           onDoubleClick={eventManager.preview}
           onContextMenu={eventManager.showContextMenu}
@@ -275,8 +276,8 @@ export const Thumbnail = observer(
       const targetTime = Math.max(0, Math.min(video.duration - 0.01, video.duration * scrubPosition));
       if (Math.abs(video.currentTime - targetTime) > 0.04) {
         try {
-          video.currentTime = targetTime;
           video.pause();
+          video.currentTime = targetTime;
         } catch (error) {
           // Seeking can briefly fail while a video is changing source or loading metadata.
         }
