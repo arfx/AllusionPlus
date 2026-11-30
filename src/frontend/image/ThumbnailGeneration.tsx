@@ -141,9 +141,8 @@ export const generateThumbnailUsingWorker = action(
           (success) =>
             success ? resolve() : reject(new Error('Thumbnail generation failed')),
         ],
-        timer: setTimeout(() => undefined, 0),
+        timer: undefined as unknown as ReturnType<typeof setTimeout>,
       };
-      clearTimeout(request.timer);
 
       request.timer = setTimeout(() => {
         const current = pending.get(file.id);
