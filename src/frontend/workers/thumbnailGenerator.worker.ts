@@ -3,6 +3,7 @@ import fse from 'fs-extra';
 import { thumbnailFormat, thumbnailMaxSize } from 'common/config';
 import { IThumbnailMessage, IThumbnailMessageResponse } from '../image/ThumbnailGeneration';
 import { recordPerf, recordPerfEvent } from '../../../common/perf';
+import { recordPerf, recordPerfEvent } from '../../../common/perf';
 
 // TODO: Merge this with the generateThumbnail func from frontend/image/utils.ts, it's duplicate code
 const generateThumbnailData = async (
