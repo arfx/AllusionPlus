@@ -1,3 +1,19 @@
+/* Keep the Explorer controls visible while the folder tree scrolls. */
+[data-controls="explorer-panel"] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: 0 0 auto;
+  background: var(--background-color, var(--panel-background-color));
+}
+
+.explorer-browser {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
 .explorer-browser {
   display: flex;
   min-height: 0;
