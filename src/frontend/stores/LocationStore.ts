@@ -27,9 +27,8 @@ const PREFERENCES_STORAGE_KEY = 'location-store-preferences';
 type Preferences = { managedExtensions: ManagedExtension[] };
 
 /**
- * Default managed extensions. In the everything-in model all file types are
- * indexed by default; the only seeded entry blocks EXR, which is experimental
- * and can slow the app down. Users can unblock it or add their own entries.
+ * Default file-format allowlist. Only checked extensions are indexed and shown;
+ * EXR remains disabled by default because it is experimental.
  */
 const DEFAULT_MANAGED_EXTENSIONS: ManagedExtension[] = [
   {
