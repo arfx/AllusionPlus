@@ -15,6 +15,7 @@ import { generateThumbnail, getBlob } from './util';
 import { isFileExtensionVideo } from 'common/fs';
 import { getPlaceholderStyle } from './placeholderStyle';
 import { RendererMessenger } from '../../ipc/renderer';
+import { recordPerfEvent } from '../../../common/perf';
 
 // Files whose pixels Chromium cannot decode (e.g. some large/iPhone JPEGs, HEVC
 // video) but the OS can. We remember them so the preview can serve an OS-decoded
@@ -171,12 +172,17 @@ class ImageLoader {
       thumbnailPath: file.thumbnailPath.split('?')[0],
     };
 
+    const cacheCheckStartedAt = Date.now();
     if (await fse.pathExists(thumbnailPath)) {
       const fileStats = await fse.stat(absolutePath);
       const thumbStats = await fse.stat(thumbnailPath);
       if (fileStats.mtime < thumbStats.ctime || fileStats.mtime.getTime() > Date.now()) {
+        recordPerfEvent('thumbnail', 'cacheHits');
         return false;
       }
+      recordPerfEvent('thumbnail', 'staleCache');
+    } else {
+      recordPerfEvent('thumbnail', 'cacheMisses');
     }
 
     const handlerType = getHandler(extension);
@@ -234,6 +240,8 @@ class ImageLoader {
         await this.generatePlaceholderThumbnail(extension, thumbnailPath);
         updateThumbnailPath(file, thumbnailPath);
     }
+    recordPerfEvent('thumbnail', 'loaderGenerated');
+    void cacheCheckStartedAt;
     return true;
   }
 
