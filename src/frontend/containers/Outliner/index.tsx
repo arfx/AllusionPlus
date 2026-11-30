@@ -10,9 +10,9 @@ import DockableSidebar from './DockableSidebar';
 import MultiSplit from 'widgets/MultiSplit';
 
 const Outliner = () => {
-  const { uiStore } = useStore();
+  const { uiStore, fileStore } = useStore();
   return (
-    <nav id="outliner" aria-expanded={uiStore.isOutlinerOpen}>
+    <nav id="outliner" className={!uiStore.areOutlinerActionBarLibraryButtonsVisible && fileStore.numMissingFiles === 0 ? 'actionbar-hidden' : ''} aria-expanded={uiStore.isOutlinerOpen}>
       <div id="outliner-content" className={[uiStore.showTreeConnectorLines ? 'show-hierarchy-connector' : '', uiStore.areSidebarActionIconsAlwaysVisible ? 'sidebar-action-icons-always-visible' : ''].filter(Boolean).join(' ')}>
         {uiStore.isDockableSidebarEnabled ? (
           <DockableSidebar activatePanel={(uiStore.isFileTagsEditorOpen || uiStore.isFileExtraPropertiesEditorOpen || uiStore.isFileExifEditorOpen) ? 'file-editors' : null} panels={{
