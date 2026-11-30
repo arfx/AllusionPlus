@@ -11,7 +11,8 @@ import { Callout } from 'widgets/notifications';
 import { Toolbar, ToolbarButton } from 'widgets/toolbar';
 import Tree, { ITreeItem, createBranchOnKeyDown } from 'widgets/tree';
 import { generateId } from '../../../../api/id';
-import { ExplorerBookmark, EXPLORER_BOOKMARKS_CHANGED, EXPLORER_REVEAL_FOLDER, getExplorerBookmarks, saveExplorerBookmarks } from '../../../entities/ExplorerBookmark';
+import { ExplorerBookmarkDTO } from '../../../../api/explorer-bookmark';
+import { EXPLORER_REVEAL_FOLDER } from '../../../entities/ExplorerBookmark';
 import { FolderBookmarkRemoval, SavedSearchRemoval } from '../../../components/RemovalAlert';
 import { useStore } from '../../../contexts/StoreContext';
 import { DnDSearchType, SearchDnDProvider, useSearchDnD } from '../../../contexts/TagDnDContext';
@@ -336,7 +337,7 @@ interface ISearchTreeProps {
 
 const SavedSearchesList = ({ onDelete, onEdit, onDuplicate, onReplace }: ISearchTreeProps) => {
   const rootStore = useStore();
-  const { searchStore, uiStore } = rootStore;
+  const { searchStore, uiStore, explorerBookmarkStore } = rootStore;
   const [expansion, setExpansion] = useState<IExpansionState>({});
   const treeData: ITreeData = useMemo<ITreeData>(
     () => ({
@@ -393,151 +394,79 @@ const SavedSearchesList = ({ onDelete, onEdit, onDuplicate, onReplace }: ISearch
   );
 };
 
-interface IFolderBookmarkDialogProps {
-  bookmark: ExplorerBookmark;
-  onClose: () => void;
-}
+interface IFolderBookmarkDialogProps { bookmark: ExplorerBookmarkDTO; onClose: () => void; }
 
 const FolderBookmarkDialog = observer(({ bookmark, onClose }: IFolderBookmarkDialogProps) => {
+  const { explorerBookmarkStore } = useStore();
   const [name, setName] = useState(bookmark.name);
   const [path, setPath] = useState(bookmark.path);
   const [includeSubfolders, setIncludeSubfolders] = useState(bookmark.includeSubfolders);
-
-  const save = () => {
+  const save = async () => {
     if (!path.trim()) return;
-    saveExplorerBookmarks(
-      getExplorerBookmarks().map((item) =>
-        item.id === bookmark.id
-          ? { ...item, name: name.trim() || path.split(/[\\\\/]/).pop() || item.name, path: path.trim(), includeSubfolders }
-          : item,
-      ),
-    );
+    await explorerBookmarkStore.save(explorerBookmarkStore.bookmarks.map((item) => item.id === bookmark.id
+      ? { ...item, name: name.trim() || path.split(/[\\/]/).pop() || item.name, path: path.trim(), includeSubfolders }
+      : item));
     onClose();
   };
-
   return (
-    <Dialog open title={`Folder: "${bookmark.name}"`} icon={IconSet.FOLDER_CLOSE} onCancel={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
-      >
+    <Dialog open title={'Folder: "' + bookmark.name + '"'} icon={IconSet.FOLDER_CLOSE} onCancel={onClose}>
+      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label htmlFor="folder-bookmark-name">Name</label>
         <input id="folder-bookmark-name" className="input" value={name} onChange={(event) => setName(event.target.value)} />
         <label htmlFor="folder-bookmark-path">Folder path</label>
         <input id="folder-bookmark-path" className="input" value={path} onChange={(event) => setPath(event.target.value)} />
-        <label className="checkbox">
-          <input type="checkbox" checked={includeSubfolders} onChange={(event) => setIncludeSubfolders(event.target.checked)} />
-          Include subfolders
-        </label>
+        <label className="checkbox"><input type="checkbox" checked={includeSubfolders} onChange={(event) => setIncludeSubfolders(event.target.checked)} /> Include subfolders</label>
         <fieldset className="dialog-actions">
           <Button styling="outlined" text="Cancel" icon={IconSet.CLOSE} onClick={onClose} />
-          <Button styling="filled" text="Save" icon={IconSet.SELECT_CHECKED} onClick={save} disabled={!path.trim()} />
+          <Button styling="filled" text="Save" icon={IconSet.SELECT_CHECKED} onClick={() => void save()} disabled={!path.trim()} />
         </fieldset>
       </form>
     </Dialog>
   );
 });
 
-interface IFolderBookmarksProps {
-  onEdit: (bookmark: ExplorerBookmark) => void;
-  onDelete: (bookmark: ExplorerBookmark) => void;
-}
+interface IFolderBookmarksProps { onEdit: (bookmark: ExplorerBookmarkDTO) => void; onDelete: (bookmark: ExplorerBookmarkDTO) => void; }
 
 const FolderBookmarks = observer(({ onEdit, onDelete }: IFolderBookmarksProps) => {
-  const { uiStore } = useStore();
-  const [bookmarks, setBookmarks] = useState<ExplorerBookmark[]>(() => getExplorerBookmarks());
+  const { uiStore, explorerBookmarkStore } = useStore();
+  const bookmarks = explorerBookmarkStore.bookmarks.slice();
   const show = useContextMenu();
   const draggedBookmark = useRef<string | null>(null);
-
-  useEffect(() => {
-    const refresh = () => setBookmarks(getExplorerBookmarks());
-    window.addEventListener(EXPLORER_BOOKMARKS_CHANGED, refresh);
-    return () => window.removeEventListener(EXPLORER_BOOKMARKS_CHANGED, refresh);
-  }, []);
-
-  const openBookmark = (bookmark: ExplorerBookmark) => {
+  const openBookmark = (bookmark: ExplorerBookmarkDTO) => {
     uiStore.removeSearchCriteriaByKey('absolutePath');
     uiStore.setExplorerIncludeSubfolders(bookmark.includeSubfolders);
     uiStore.setExplorerCurrentDirectory(bookmark.path);
-    window.dispatchEvent(
-      new CustomEvent(EXPLORER_REVEAL_FOLDER, {
-        detail: { includeSubfolders: bookmark.includeSubfolders },
-      }),
-    );
-    const expansion = uiStore.outlinerExpansion.slice();
-    expansion[1] = true;
-    uiStore.setOutlinerExpansion(expansion);
+    window.dispatchEvent(new CustomEvent(EXPLORER_REVEAL_FOLDER, { detail: { includeSubfolders: bookmark.includeSubfolders } }));
+    const expansion = uiStore.outlinerExpansion.slice(); expansion[1] = true; uiStore.setOutlinerExpansion(expansion);
     if (!uiStore.isOutlinerOpen) uiStore.toggleOutliner();
   };
-
   if (bookmarks.length === 0) return null;
   return (
     <div className="saved-folder-bookmarks" role="tree" style={{ '--level': 0 } as React.CSSProperties}>
       {bookmarks.map((bookmark) => (
-        <div className="saved-folder-bookmark-item" role="treeitem" aria-level={1} key={bookmark.id}
-          draggable
+        <div className="saved-folder-bookmark-item" role="treeitem" aria-level={1} key={bookmark.id} draggable
           onDragStart={(event) => { draggedBookmark.current = bookmark.id; event.dataTransfer.setData('application/x-allusion-folder-bookmark', bookmark.id); event.dataTransfer.effectAllowed = 'move'; }}
           onDragOver={(event) => { if (event.dataTransfer.types.includes('application/x-allusion-folder-bookmark')) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } }}
           onDrop={(event) => {
             const sourceId = event.dataTransfer.getData('application/x-allusion-folder-bookmark');
             if (!sourceId || sourceId === bookmark.id) return;
             event.preventDefault(); event.stopPropagation();
-            const ordered = getExplorerBookmarks();
-            const from = ordered.findIndex((item) => item.id === sourceId);
-            const to = ordered.findIndex((item) => item.id === bookmark.id);
+            const ordered = explorerBookmarkStore.bookmarks.slice();
+            const from = ordered.findIndex((item) => item.id === sourceId), to = ordered.findIndex((item) => item.id === bookmark.id);
             if (from < 0 || to < 0) return;
-            const [moved] = ordered.splice(from, 1);
-            ordered.splice(to, 0, moved);
-            saveExplorerBookmarks(ordered);
-            setBookmarks(ordered);
-            draggedBookmark.current = null;
-          }}
-          onDragEnd={() => { draggedBookmark.current = null; }}>
-          <div className="label">
-            <div className="default_caret" aria-hidden="true" style={{ visibility: 'hidden' }} />
-            <div
-              className="tree-content-label"
-              title={bookmark.path}
-              onClick={() => openBookmark(bookmark)}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                show(
-                  event.clientX,
-                  event.clientY,
-                  <Menu>
-                    <MenuItem text="Open folder" onClick={() => openBookmark(bookmark)} icon={IconSet.FOLDER_CLOSE} />
-                    <MenuItem text="Edit" onClick={() => onEdit(bookmark)} icon={IconSet.EDIT} />
-                    <MenuItem text="Delete" onClick={() => onDelete(bookmark)} icon={IconSet.DELETE} />
-                  </Menu>,
-                );
-              }}
-            >
-              {IconSet.FOLDER_CLOSE}
-              <div className="label-text">{bookmark.name}</div>
-              <button
-                className="btn btn-icon"
-                title="Edit"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onEdit(bookmark);
-                }}
-              >
-                {IconSet.EDIT}
-              </button>
-              <button
-                className="btn btn-icon"
-                title="Delete"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onDelete(bookmark);
-                }}
-              >
-                {IconSet.DELETE}
-              </button>
+            const [moved] = ordered.splice(from, 1); ordered.splice(to, 0, moved);
+            void explorerBookmarkStore.save(ordered); draggedBookmark.current = null;
+          }} onDragEnd={() => { draggedBookmark.current = null; }}>
+          <div className="label"><div className="default_caret" aria-hidden="true" style={{ visibility: 'hidden' }} />
+            <div className="tree-content-label" title={bookmark.path} onClick={() => openBookmark(bookmark)}
+              onContextMenu={(event) => { event.preventDefault(); show(event.clientX, event.clientY, <Menu>
+                <MenuItem text="Open folder" onClick={() => openBookmark(bookmark)} icon={IconSet.FOLDER_CLOSE} />
+                <MenuItem text="Edit" onClick={() => onEdit(bookmark)} icon={IconSet.EDIT} />
+                <MenuItem text="Delete" onClick={() => onDelete(bookmark)} icon={IconSet.DELETE} />
+              </Menu>); }}>
+              {IconSet.FOLDER_CLOSE}<div className="label-text">{bookmark.name}</div>
+              <button className="btn btn-icon" title="Edit" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEdit(bookmark); }}>{IconSet.EDIT}</button>
+              <button className="btn btn-icon" title="Delete" onClick={(event) => { event.preventDefault(); event.stopPropagation(); onDelete(bookmark); }}>{IconSet.DELETE}</button>
             </div>
           </div>
         </div>
@@ -545,7 +474,6 @@ const FolderBookmarks = observer(({ onEdit, onDelete }: IFolderBookmarksProps) =
     </div>
   );
 });
-
 const SavedSearchesPanel = observer((props: Partial<MultiSplitPaneProps>) => {
   const rootStore = useStore();
   const { searchStore, uiStore } = rootStore;
@@ -554,7 +482,7 @@ const SavedSearchesPanel = observer((props: Partial<MultiSplitPaneProps>) => {
 
   const [editableSearch, setEditableSearch] = useState<ClientFileSearchItem>();
   const [deletableSearch, setDeletableSearch] = useState<ClientFileSearchItem>();
-  const [editableBookmark, setEditableBookmark] = useState<ExplorerBookmark>();
+  const [editableBookmark, setEditableBookmark] = useState<ExplorerBookmarkDTO>();
   const [deletableBookmark, setDeletableBookmark] = useState<ExplorerBookmark>();
 
   const saveCurrentSearch = async () => {
@@ -626,9 +554,7 @@ const SavedSearchesPanel = observer((props: Partial<MultiSplitPaneProps>) => {
           <FolderBookmarkRemoval
             object={deletableBookmark}
             onClose={() => setDeletableBookmark(undefined)}
-            onConfirmRemoval={() =>
-              saveExplorerBookmarks(getExplorerBookmarks().filter((item) => item.id !== deletableBookmark.id))
-            }
+            onConfirmRemoval={() => void explorerBookmarkStore.remove(deletableBookmark.id)}
           />
         )}
       </MultiSplitPane>

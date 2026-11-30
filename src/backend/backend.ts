@@ -18,6 +18,7 @@ import {
   FileTags,
   SubTags,
   SearchGroups,
+  ExplorerBookmarks as DbExplorerBookmarks,
 } from './schemaTypes';
 import SQLite from 'better-sqlite3';
 import {
@@ -549,6 +550,34 @@ export default class Backend implements DataStorage {
     }));
 
     return searches;
+  }
+
+
+  async fetchExplorerBookmarks(): Promise<ExplorerBookmarkDTO[]> {
+    const rows = await this.#db.selectFrom('explorerBookmarks').selectAll().orderBy('idx').execute();
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      path: row.path,
+      includeSubfolders: deserializeBoolean(row.includeSubfolders),
+      index: row.idx,
+    }));
+  }
+
+  async saveExplorerBookmarks(bookmarks: ExplorerBookmarkDTO[]): Promise<void> {
+    await this.#db.transaction().execute(async (trx) => {
+      await trx.deleteFrom('explorerBookmarks').execute();
+      if (bookmarks.length > 0) {
+        await trx.insertInto('explorerBookmarks').values(bookmarks.map((bookmark, index) => ({
+          id: bookmark.id,
+          name: bookmark.name.trim(),
+          path: bookmark.path.trim(),
+          includeSubfolders: serializeBoolean(bookmark.includeSubfolders),
+          idx: index,
+        }))).execute();
+      }
+    });
+    this.#notifyChange();
   }
 
   async fetchExtraProperties(): Promise<ExtraPropertyDTO[]> {

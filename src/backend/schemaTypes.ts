@@ -43,6 +43,7 @@ export type AllusionDB_SQL = {
   savedSearches: SavedSearches;
   searchGroups: SearchGroups;
   searchCriteria: SearchCriteria;
+  explorerBookmarks: ExplorerBookmarks;
 };
 
 ///// TAGS /////
@@ -177,4 +178,13 @@ export type SearchCriteria = {
   valueType: CriteriaValueType;
   operator: OperatorType;
   jsonValue: string;
+};
+/// EXPLORER BOOKMARKS ///
+
+export type ExplorerBookmarks = {
+  id: ColumnType<ID, ID, never>;
+  name: string;
+  path: string;
+  includeSubfolders: BooleanAsNumber;
+  idx: number;
 };

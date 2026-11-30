@@ -9,7 +9,7 @@ import MultiSplitPane, { MultiSplitPaneProps } from 'widgets/MultiSplit/MultiSpl
 import { useStore } from '../../../contexts/StoreContext';
 import { ExplorerDirectoryEntry, EXPLORER_COMPUTER_ROOT, ExplorerScanChunk } from '../../../../ipc/messages';
 import { RendererMessenger } from '../../../../ipc/renderer';
-import { EXPLORER_REVEAL_FOLDER, upsertExplorerBookmark } from '../../../entities/ExplorerBookmark';
+import { EXPLORER_REVEAL_FOLDER } from '../../../entities/ExplorerBookmark';
 import { generateId } from '../../../../api/id';
 import { startExplorerFolderTiming, startExplorerVisibleTileTiming } from '../../../performance/ExplorerPerf';
 import './ExplorerPanel.scss';
@@ -112,7 +112,7 @@ const FolderNode = ({
 };
 
 const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
-  const { uiStore, fileStore } = useStore();
+  const { uiStore, fileStore, explorerBookmarkStore } = useStore();
   const showContextMenu = useContextMenu();
   const [directories, setDirectories] = useState<Record<string, DirectoryState>>({});
   const directoryCache = useRef(new Map<string, ExplorerDirectoryEntry[]>());
@@ -132,16 +132,17 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
     if (!path || path === EXPLORER_COMPUTER_ROOT) return;
     const folderName = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
     try {
-      upsertExplorerBookmark({
+      explorerBookmarkStore.upsert({
         id: generateId(),
         name: folderName,
         path,
         includeSubfolders,
+        index: explorerBookmarkStore.bookmarks.length,
       });
     } catch (error) {
       console.error('Could not save Explorer folder bookmark', path, error);
     }
-  }, [includeSubfolders, uiStore]);
+  }, [explorerBookmarkStore, includeSubfolders, uiStore]);
 
   const readDirectory = useCallback(async (absolutePath: string, forceRefresh = false): Promise<ExplorerDirectoryEntry[]> => {
     const cached = !forceRefresh ? directoryCache.current.get(absolutePath) : undefined;
@@ -265,6 +266,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
                 name: folderName,
                 path: entry.path,
                 includeSubfolders,
+                index: explorerBookmarkStore.bookmarks.length,
               });
             } catch (error) {
               console.error('Could not save Explorer folder bookmark', entry.path, error);
@@ -274,7 +276,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
         <MenuItem text="Add to Locations Library" icon={IconSet.PLUS} onClick={() => window.dispatchEvent(new CustomEvent(EXPLORER_ADD_LOCATION, { detail: { path: entry.path } }))} />
       </Menu>
     ));
-  }, [includeSubfolders, showContextMenu]);
+  }, [explorerBookmarkStore, includeSubfolders, showContextMenu]);
 
   const chooseDirectory = useCallback(async () => {
     setIsChoosingDirectory(true);

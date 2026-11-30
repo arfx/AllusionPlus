@@ -13,6 +13,7 @@ import { LocationDTO } from './location';
 import { TagDTO } from './tag';
 import { ExtraPropertyDTO } from './extraProperty';
 import { BatchFetcher } from 'common/promise';
+import { ExplorerBookmarkDTO } from './explorer-bookmark';
 
 /**
  * The user generated persisted data edited or viewed by one or multiple actors (users, multiple devices etc.).
@@ -38,6 +39,8 @@ export interface DataStorage {
   fetchFilesByKey(key: keyof FileDTO, value: IndexableType): Promise<FileDTO[]>;
   fetchLocations(): Promise<LocationDTO[]>;
   fetchSearches(): Promise<FileSearchDTO[]>;
+  fetchExplorerBookmarks(): Promise<ExplorerBookmarkDTO[]>;
+  saveExplorerBookmarks(bookmarks: ExplorerBookmarkDTO[]): Promise<void>;
   fetchExtraProperties(): Promise<ExtraPropertyDTO[]>;
   searchFiles(
     criteria: ConditionGroupDTO<FileDTO> | undefined,

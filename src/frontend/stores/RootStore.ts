@@ -12,6 +12,7 @@ import ImageLoader from '../image/ImageLoader';
 
 import { RendererMessenger } from 'src/ipc/renderer';
 import SearchStore from './SearchStore';
+import ExplorerBookmarkStore from './ExplorerBookmarkStore';
 import ExtraPropertyStore from './ExtraPropertyStore';
 import { AppToaster } from '../components/Toaster';
 
@@ -40,6 +41,7 @@ class RootStore {
   readonly locationStore: LocationStore;
   readonly uiStore: UiStore;
   readonly searchStore: SearchStore;
+  readonly explorerBookmarkStore: ExplorerBookmarkStore;
   readonly exifTool: ExifIO;
   readonly imageLoader: ImageLoader;
   readonly getWindowTitle: () => string;
@@ -55,6 +57,7 @@ class RootStore {
     this.locationStore = new LocationStore(backend, this);
     this.uiStore = new UiStore(this);
     this.searchStore = new SearchStore(backend, this);
+    this.explorerBookmarkStore = new ExplorerBookmarkStore(backend);
     this.#backend = backend;
     this.#backup = backup;
     this.exifTool = new ExifIO(localStorage.getItem('hierarchical-separator') || undefined);
@@ -85,6 +88,7 @@ class RootStore {
       rootStore.exifTool.initialize(),
       rootStore.imageLoader.init(),
       rootStore.searchStore.init(),
+      rootStore.explorerBookmarkStore.init(),
     ]);
 
     // Restore preferences, which affects how the file store initializes
@@ -146,6 +150,7 @@ class RootStore {
       // to tag entities.
       rootStore.tagStore.init(),
       rootStore.imageLoader.init(),
+      rootStore.explorerBookmarkStore.init(),
       // Not: not initializing exiftool.
       // Might be needed for extracting thumbnails in preview mode, but can't be closed reliably,
       // causing exiftool to keep running after quitting
