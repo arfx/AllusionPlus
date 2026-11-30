@@ -172,7 +172,6 @@ class ImageLoader {
       thumbnailPath: file.thumbnailPath.split('?')[0],
     };
 
-    const cacheCheckStartedAt = Date.now();
     if (await fse.pathExists(thumbnailPath)) {
       const fileStats = await fse.stat(absolutePath);
       const thumbStats = await fse.stat(thumbnailPath);
@@ -241,7 +240,6 @@ class ImageLoader {
         updateThumbnailPath(file, thumbnailPath);
     }
     recordPerfEvent('thumbnail', 'loaderGenerated');
-    void cacheCheckStartedAt;
     return true;
   }
 
