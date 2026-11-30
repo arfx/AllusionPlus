@@ -219,6 +219,9 @@ export const useWorkerListener = () => {
     return () => {
       schedulerInitialized = false;
       workers.forEach((worker) => worker.terminate());
+      workers.length = 0;
+      workerBusy.length = 0;
+      workerCurrentFile.length = 0;
     };
   }, []);
 };
