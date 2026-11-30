@@ -1620,7 +1620,11 @@ class UiStore {
   }
 
   @action.bound processGlobalShortCuts(e: KeyboardEvent): void {
-    if ((e.target as HTMLElement | null)?.matches('input')) {
+    const target = e.target as HTMLElement | null;
+    // Never trigger application shortcuts while the user is entering or editing text.
+    if (
+      target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')
+    ) {
       return;
     }
     const combo = getKeyCombo(e);
