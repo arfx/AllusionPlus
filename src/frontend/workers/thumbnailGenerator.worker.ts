@@ -2,6 +2,7 @@ import fse from 'fs-extra';
 
 import { thumbnailFormat, thumbnailMaxSize } from 'common/config';
 import { IThumbnailMessage, IThumbnailMessageResponse } from '../image/ThumbnailGeneration';
+import { recordPerf, recordPerfEvent } from '../../../common/perf';
 
 // TODO: Merge this with the generateThumbnail func from frontend/image/utils.ts, it's duplicate code
 const generateThumbnailData = async (
@@ -15,14 +16,20 @@ const generateThumbnailData = async (
   let ctx2D = null;
   let thumbBlob = null;
   let buffer = null;
+  const decodeStartedAt = performance.now();
+  recordPerfEvent('thumbnail', 'decodeStarted');
 
   try {
     if (imageBitmap !== undefined) {
       img = imageBitmap;
     } else {
+      const readStartedAt = performance.now();
       inputBuffer = await fse.readFile(filePath);
+      recordPerf('thumbnail.fileRead', performance.now() - readStartedAt);
+      const decodeStartedAt = performance.now();
       inputBlob = new Blob([inputBuffer]);
       img = await createImageBitmap(inputBlob);
+      recordPerf('thumbnail.decode', performance.now() - decodeStartedAt);
     }
 
     // Scale the image so that either width or height becomes `thumbnailMaxSize`
@@ -62,8 +69,11 @@ const generateThumbnailData = async (
     // TODO: is canvas.toDataURL faster?
     const reader = new FileReaderSync();
     buffer = reader.readAsArrayBuffer(thumbBlob);
+    recordPerf('thumbnail.totalDecode', performance.now() - decodeStartedAt);
+    recordPerfEvent('thumbnail', 'generated');
     return buffer;
   } catch (error) {
+    recordPerfEvent('thumbnail', 'decodeFailed');
     console.error('Error generating thumbnail data:', error);
     return null;
   } finally {
@@ -91,9 +101,14 @@ const generateAndStoreThumbnail = async (
 ) => {
   // Could already exist: maybe generated in another worker, when use scrolls up/down repeatedly
   // but this doesn't help if we want to deliberately overwrite the thumbnail, but we don't have that currently
+  const cacheCheckStartedAt = performance.now();
   if (await fse.pathExists(thumbnailFilePath)) {
+    recordPerf('thumbnail.cacheCheck', performance.now() - cacheCheckStartedAt);
+    recordPerfEvent('thumbnail', 'cacheHits');
     return thumbnailFilePath;
   }
+  recordPerf('thumbnail.cacheCheck', performance.now() - cacheCheckStartedAt);
+  recordPerfEvent('thumbnail', 'cacheMisses');
 
   let thumbnailData = await generateThumbnailData(filePath, imageBitmap);
   if (thumbnailData) {
@@ -116,7 +131,9 @@ async function processMessage(data: IThumbnailMessage): Promise<void> {
   if (active.has(String(fileId))) return;
   active.add(String(fileId));
   try {
+    const processStartedAt = performance.now();
     const thumbnailPath = await generateAndStoreThumbnail(filePath, thumbnailFilePath, imageBitmap);
+    recordPerf('thumbnail.workerJob', performance.now() - processStartedAt);
     const response: IThumbnailMessageResponse = {
       fileId,
       thumbnailPath: thumbnailPath || filePath,
