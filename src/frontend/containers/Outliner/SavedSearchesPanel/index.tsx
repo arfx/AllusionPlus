@@ -212,6 +212,8 @@ const SearchItem = observer(
 
     const handleDrop = useCallback(
       (event: React.DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
         runInAction(() => {
           if (!dndData.source) {
             return;
@@ -245,6 +247,10 @@ const SearchItem = observer(
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onDragEnd={(event) => {
+          delete event.currentTarget.dataset.dndSource;
+          dndData.source = undefined;
+        }}
       >
         {/* {IconSet.SEARCH} */}
         {nodeData.rootGroup.conjunction === 'or' ? IconSet.SEARCH_ANY : IconSet.SEARCH_ALL}
@@ -375,11 +381,6 @@ const SavedSearchesList = ({ onDelete, onEdit, onDuplicate, onReplace }: ISearch
     setBranches(searchStore.searchList.map(mapItem));
   });
 
-  // TODO: we probably need drag n drop re-ordering here too, god damnit
-  // what would be a good way to store the order?
-  // - Add an `index` field to the search item? will get messy, will need to redistribute all indices in certain cases...
-  // - Store order separately in localstorage? Would be easiest, but hacky. Need to keep them in sync
-  // same thing applies for Locations
   return (
     <Tree
       id="saved-searches-list"
@@ -448,6 +449,7 @@ const FolderBookmarks = observer(({ onEdit, onDelete }: IFolderBookmarksProps) =
   const { uiStore } = useStore();
   const [bookmarks, setBookmarks] = useState<ExplorerBookmark[]>(() => getExplorerBookmarks());
   const show = useContextMenu();
+  const draggedBookmark = useRef<string | null>(null);
 
   useEffect(() => {
     const refresh = () => setBookmarks(getExplorerBookmarks());
@@ -474,7 +476,25 @@ const FolderBookmarks = observer(({ onEdit, onDelete }: IFolderBookmarksProps) =
   return (
     <div className="saved-folder-bookmarks" role="tree" style={{ '--level': 0 } as React.CSSProperties}>
       {bookmarks.map((bookmark) => (
-        <div className="saved-folder-bookmark-item" role="treeitem" aria-level={1} key={bookmark.id}>
+        <div className="saved-folder-bookmark-item" role="treeitem" aria-level={1} key={bookmark.id}
+          draggable
+          onDragStart={(event) => { draggedBookmark.current = bookmark.id; event.dataTransfer.setData('application/x-allusion-folder-bookmark', bookmark.id); event.dataTransfer.effectAllowed = 'move'; }}
+          onDragOver={(event) => { if (event.dataTransfer.types.includes('application/x-allusion-folder-bookmark')) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } }}
+          onDrop={(event) => {
+            const sourceId = event.dataTransfer.getData('application/x-allusion-folder-bookmark');
+            if (!sourceId || sourceId === bookmark.id) return;
+            event.preventDefault(); event.stopPropagation();
+            const ordered = getExplorerBookmarks();
+            const from = ordered.findIndex((item) => item.id === sourceId);
+            const to = ordered.findIndex((item) => item.id === bookmark.id);
+            if (from < 0 || to < 0) return;
+            const [moved] = ordered.splice(from, 1);
+            ordered.splice(to, 0, moved);
+            saveExplorerBookmarks(ordered);
+            setBookmarks(ordered);
+            draggedBookmark.current = null;
+          }}
+          onDragEnd={() => { draggedBookmark.current = null; }}
           <div className="label">
             <div className="default_caret" aria-hidden="true" style={{ visibility: 'hidden' }} />
             <div

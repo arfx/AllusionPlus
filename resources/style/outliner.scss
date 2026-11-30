@@ -363,3 +363,15 @@
   min-height: 0;
   overflow: auto;
 }
+
+
+/* Optional persistent action buttons in sidebar tree rows and panel headers. */
+#outliner-content.sidebar-action-icons-always-visible #tag-hierarchy .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible #location-list .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible #saved-searches-list .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible .saved-folder-bookmarks .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible header [role='toolbar'],
+#outliner-content.sidebar-action-icons-always-visible #file-editors-panel-header .toolbar-button {
+  display: flex;
+  opacity: 1;
+}

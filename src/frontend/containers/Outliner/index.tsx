@@ -13,7 +13,7 @@ const Outliner = () => {
   const { uiStore } = useStore();
   return (
     <nav id="outliner" aria-expanded={uiStore.isOutlinerOpen}>
-      <div id="outliner-content" className={uiStore.showTreeConnectorLines ? 'show-hierarchy-connector' : ''}>
+      <div id="outliner-content" className={[uiStore.showTreeConnectorLines ? 'show-hierarchy-connector' : '', uiStore.areSidebarActionIconsAlwaysVisible ? 'sidebar-action-icons-always-visible' : ''].filter(Boolean).join(' ')}>
         {uiStore.isDockableSidebarEnabled ? (
           <DockableSidebar activatePanel={(uiStore.isFileTagsEditorOpen || uiStore.isFileExtraPropertiesEditorOpen || uiStore.isFileExifEditorOpen) ? 'file-editors' : null} panels={{
             locations: <LocationsPanel />,

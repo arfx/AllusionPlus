@@ -72,6 +72,9 @@ export const Appearance = observer(() => {
         <Toggle checked={uiStore.isDockableSidebarEnabled} onChange={uiStore.setDockableSidebarEnabled}>
           Use tabbed panel groups in the sidebar
         </Toggle>
+        <Toggle checked={uiStore.areSidebarActionIconsAlwaysVisible} onChange={uiStore.setSidebarActionIconsAlwaysVisible}>
+          Always show sidebar action icons
+        </Toggle>
       </div>
 
       <h3>Display</h3>
