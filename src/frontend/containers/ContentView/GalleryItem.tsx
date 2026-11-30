@@ -1,7 +1,7 @@
 import fse from 'fs-extra';
 import { action } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { ellipsize, humanFileSize } from 'common/fmt';
 import { encodeFilePath, isFileExtensionVideo } from 'common/fs';
@@ -175,23 +175,54 @@ export const MasonryCell = observer(
 
 // TODO: When a filename contains https://x/y/z.abc?323 etc., it can't be found
 // e.g. %2F should be %252F on filesystems. Something to do with decodeURI, but seems like only on the filename - not the whole path
-export 
 const Thumbnail = observer(
   ({ file, mounted, forceNoThumbnail, hovered, scrubbing = false, scrubPosition = 0, galleryVideoPlaybackMode }: ItemProps) => {
-    const thumbnailPriorityRef = useRef<'visible' | 'prefetch'>('visible');
     const { uiStore, imageLoader } = useStore();
     const { thumbnailPath, isBroken } = file;
     const [isPlaying, setIsPlaying] = useState<boolean | undefined>(undefined);
     const [useVideo, setUseVideo] = useState<boolean>(false);
-    // This will check whether a thumbnail exists, generate it if needed
-    // this arguments work as dependencies to re-execute the promise
+    const thumbnailRef = useRef<HTMLImageElement>(null);
+    const [thumbnailPriority, setThumbnailPriority] = useState<'visible' | 'prefetch'>('visible');
+
+    const updateThumbnailPriority = useCallback((): void => {
+      const cell = thumbnailRef.current?.closest('[data-masonrycell]') as HTMLElement | null;
+      const viewport = cell?.closest('.masonry') as HTMLElement | null;
+      if (!cell || !viewport) {
+        setThumbnailPriority('visible');
+        return;
+      }
+
+      const cellRect = cell.getBoundingClientRect();
+      const viewportRect = viewport.getBoundingClientRect();
+      const visible =
+        cellRect.bottom > viewportRect.top &&
+        cellRect.top < viewportRect.bottom &&
+        cellRect.right > viewportRect.left &&
+        cellRect.left < viewportRect.right;
+      setThumbnailPriority(visible ? 'visible' : 'prefetch');
+    }, []);
+
+    useLayoutEffect(() => {
+      updateThumbnailPriority();
+      const viewport = thumbnailRef.current?.closest('.masonry');
+      if (!viewport) return;
+      viewport.addEventListener('scroll', updateThumbnailPriority, { passive: true });
+      window.addEventListener('resize', updateThumbnailPriority);
+      return () => {
+        viewport.removeEventListener('scroll', updateThumbnailPriority);
+        window.removeEventListener('resize', updateThumbnailPriority);
+      };
+    }, [updateThumbnailPriority]);
+
+    // This will check whether a thumbnail exists, generate it if needed.
     const imageSource = usePromise(
       file,
       isBroken,
       mounted,
-      thumbnailPath, // dependency to re-execute
+      thumbnailPath,
       uiStore.isList || (!forceNoThumbnail && !isPlaying),
-      async (file, isBroken, mounted, thumbnailPath, useThumbnail) => {
+      thumbnailPriority,
+      async (file, isBroken, mounted, thumbnailPath, useThumbnail, priority) => {
         // If it is broken, only show thumbnail if it exists.
         if (!mounted || isBroken === true) {
           // fse.pathExists doesn't work if the path have url parameters
@@ -204,7 +235,7 @@ const Thumbnail = observer(
 
         if (useThumbnail) {
           //this line will throw an exception if the thumbnail generation gets rejected / throw
-          await imageLoader.ensureThumbnail(file, refreshThumbnailPriority());
+          await imageLoader.ensureThumbnail(file, priority);
           return getThumbnail(file);
         } else {
           const src = await imageLoader.getImageSrc(file);
@@ -222,40 +253,10 @@ const Thumbnail = observer(
     const fileId = file.id;
     const fileIdRef = useRef(fileId);
     const videoRef = useRef<HTMLVideoElement>(null);
-    const thumbnailRef = useRef<HTMLImageElement>(null);
     const [loadError, setLoadError] = useState(false);
     const [loading, setLoading] = useState(true);
     const [videoReady, setVideoReady] = useState(false);
     const [src, setSrc] = useState(thumbnailPath);
-    const refreshThumbnailPriority = useCallback((): 'visible' | 'prefetch' => {
-      const cell = thumbnailRef.current?.closest('[data-masonrycell]') as HTMLElement | null;
-      const viewport = cell?.closest('.masonry') as HTMLElement | null;
-      if (!cell || !viewport) return 'visible';
-      const cellRect = cell.getBoundingClientRect();
-      const viewportRect = viewport.getBoundingClientRect();
-      const visible =
-        cellRect.bottom > viewportRect.top &&
-        cellRect.top < viewportRect.bottom &&
-        cellRect.right > viewportRect.left &&
-        cellRect.left < viewportRect.right;
-      const next = visible ? 'visible' : 'prefetch';
-      thumbnailPriorityRef.current = next;
-      return next;
-    }, []);
-
-    useEffect(() => {
-      const viewport = thumbnailRef.current?.closest('.masonry');
-      if (!viewport) return;
-      const update = () => refreshThumbnailPriority();
-      viewport.addEventListener('scroll', update, { passive: true });
-      window.addEventListener('resize', update);
-      update();
-      return () => {
-        viewport.removeEventListener('scroll', update);
-        window.removeEventListener('resize', update);
-      };
-    }, [refreshThumbnailPriority]);
-
     const handleImageError = useCallback(() => {
       if (fileIdRef.current === fileId) {
         setLoadError(true);
