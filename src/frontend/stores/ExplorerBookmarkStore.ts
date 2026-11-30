@@ -1,4 +1,4 @@
-import { action, makeObservable, observable } from 'mobx';
+import { action, makeObservable, observable, runInAction } from 'mobx';
 import { DataStorage } from '../../api/data-storage';
 import { ExplorerBookmarkDTO } from '../../api/explorer-bookmark';
 
@@ -19,8 +19,14 @@ class ExplorerBookmarkStore {
 
   @action.bound async save(items: ExplorerBookmarkDTO[]): Promise<void> {
     const normalized = items.map((item, index) => ({ ...item, name: item.name.trim(), path: item.path.trim(), index }));
+    const duplicatePaths = new Set<string>();
+    for (const item of normalized) {
+      const key = normalizePath(item.path);
+      if (!key || duplicatePaths.has(key)) throw new Error('Folder bookmarks must have unique, non-empty paths.');
+      duplicatePaths.add(key);
+    }
     await this.backend.saveExplorerBookmarks(normalized);
-    this.bookmarks.replace(normalized);
+    runInAction(() => this.bookmarks.replace(normalized));
   }
 
   @action.bound async upsert(item: ExplorerBookmarkDTO): Promise<void> {

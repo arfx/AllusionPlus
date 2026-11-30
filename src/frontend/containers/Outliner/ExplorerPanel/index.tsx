@@ -132,7 +132,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
     if (!path || path === EXPLORER_COMPUTER_ROOT) return;
     const folderName = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
     try {
-      explorerBookmarkStore.upsert({
+      void explorerBookmarkStore.upsert({
         id: generateId(),
         name: folderName,
         path,
@@ -261,7 +261,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
           onClick={() => {
             const folderName = entry.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || entry.path;
             try {
-              upsertExplorerBookmark({
+              void explorerBookmarkStore.upsert({
                 id: generateId(),
                 name: folderName,
                 path: entry.path,

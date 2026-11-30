@@ -18,7 +18,6 @@ import {
   FileTags,
   SubTags,
   SearchGroups,
-  ExplorerBookmarks as DbExplorerBookmarks,
 } from './schemaTypes';
 import SQLite from 'better-sqlite3';
 import {
