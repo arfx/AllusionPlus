@@ -491,10 +491,13 @@ function animateTransform(transform: Transform, speed: number, setState: Updater
 //// COMPUTED STATE
 
 function getFitScale(props: Readonly<ZoomPanProps>): number {
-  const scale = props.fitImagesToWindow
-    ? getAutofitScale(props.containerDimension, props.imageDimension)
+  return props.fitImagesToWindow
+    ? getAutofitScale(
+        props.containerDimension,
+        props.imageDimension,
+        props.upscaleSmallImages,
+      )
     : 1;
-  return props.upscaleSmallImages ? scale : Math.min(1, scale);
 }
 
 export const CONTAINER_DEFAULT_STYLE = {
