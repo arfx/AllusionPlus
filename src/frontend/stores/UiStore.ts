@@ -618,9 +618,13 @@ class UiStore {
     //   ? this.rootStore.fileStore.fileList
     //   : Array.from(this.fileSelection);
 
+    const selectedFiles = Array.from(this.fileSelection);
+    const isExplorerPreview = this.rootStore.fileStore.isExplorerMode;
     RendererMessenger.sendPreviewFiles({
-      ids: Array.from(this.fileSelection, (file) => file.id),
-      activeImgId: this.getFirstSelectedFileId(),
+      ids: isExplorerPreview ? [] : selectedFiles.map((file) => file.id),
+      activeImgId: isExplorerPreview ? undefined : this.getFirstSelectedFileId(),
+      filePaths: isExplorerPreview ? selectedFiles.map((file) => file.absolutePath) : undefined,
+      activeFilePath: isExplorerPreview ? selectedFiles[0]?.absolutePath : undefined,
       thumbnailDirectory: this.thumbnailDirectory,
       viewMethod: this.method,
     });

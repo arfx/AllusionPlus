@@ -230,7 +230,7 @@ async function runPreviewApp(dbPath: string, root: Root): Promise<void> {
     let initRender: (() => void) | undefined = executor;
 
     RendererMessenger.onReceivePreviewFiles(
-      async ({ ids, thumbnailDirectory, viewMethod, activeImgId }) => {
+      async ({ ids, thumbnailDirectory, viewMethod, activeImgId, filePaths, activeFilePath }) => {
         rootStore.uiStore.setThumbnailDirectory(thumbnailDirectory);
         rootStore.uiStore.setMethod(viewMethod);
         rootStore.uiStore.enableSlideMode();
@@ -239,19 +239,22 @@ async function runPreviewApp(dbPath: string, root: Root): Promise<void> {
           rootStore.uiStore.isSlideInspectorOpen = false;
         });
 
-        const files = await backend.fetchFilesByID(ids);
-
-        // If a file has a location we don't know about (e.g. when a new location was added to the main window),
-        // re-fetch the locations in the preview window
-        const hasNewLocation = runInAction(() =>
-          files.some((f) => !rootStore.locationStore.locationList.find((l) => l.id === f.id)),
-        );
-        if (hasNewLocation) {
-          await rootStore.locationStore.init();
+        if (filePaths && filePaths.length > 0) {
+          // Explorer files are transient and intentionally absent from the library database.
+          await rootStore.fileStore.setExplorerFiles(filePaths);
+          rootStore.fileStore.finishExplorerScan();
+          const activeIndex = activeFilePath ? filePaths.indexOf(activeFilePath) : 0;
+          rootStore.uiStore.setFirstItem(Math.max(0, activeIndex));
+        } else {
+          const files = await backend.fetchFilesByID(ids);
+          // If a file has a location we don't know about, re-fetch locations in the preview window.
+          const hasNewLocation = runInAction(() =>
+            files.some((f) => !rootStore.locationStore.locationList.find((l) => l.id === f.locationId)),
+          );
+          if (hasNewLocation) await rootStore.locationStore.init();
+          await rootStore.fileStore.updateFromBackend(files);
+          rootStore.uiStore.setFirstItem((activeImgId && ids.indexOf(activeImgId)) || 0);
         }
-
-        await rootStore.fileStore.updateFromBackend(files);
-        rootStore.uiStore.setFirstItem((activeImgId && ids.indexOf(activeImgId)) || 0);
 
         if (initRender !== undefined) {
           initRender();

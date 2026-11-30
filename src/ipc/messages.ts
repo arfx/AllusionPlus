@@ -108,6 +108,9 @@ export const RECEIEVE_PREVIEW_FILES = 'RECEIEVE_PREVIEW_FILES_MESSAGE';
 export type PreviewFilesMessage = {
   ids: ID[];
   activeImgId?: ID;
+  /** Absolute paths for transient Explorer files, which are not stored in the library database. */
+  filePaths?: string[];
+  activeFilePath?: string;
   thumbnailDirectory: string;
   viewMethod: ViewMethod;
 };

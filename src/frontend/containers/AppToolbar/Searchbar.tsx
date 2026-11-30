@@ -85,9 +85,13 @@ const QuickSearchList = observer(() => {
   });
 
   const renderCreateOption = useRef((query: string, resetTextBox: () => void) => {
-    const isAbsolutePath = /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(query.trim());
+    const trimmedQuery = query.trim();
+    const pathSearchMatch = /^path:(.*)$/i.exec(trimmedQuery);
+    const pathSearchQuery = pathSearchMatch?.[1]?.trim() ?? '';
+    const isPathSearch = !!pathSearchMatch;
+    const isAbsolutePath = !isPathSearch && /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(trimmedQuery);
     const openExplorerPath = async () => {
-      const path = query.trim();
+      const path = trimmedQuery;
       try {
         await RendererMessenger.explorerReadDirectory(path);
         resetTextBox();
@@ -104,33 +108,46 @@ const QuickSearchList = observer(() => {
         console.warn('Could not open path in Explorer', path, error);
       }
     };
+    const searchValue = isPathSearch ? pathSearchQuery : query;
     return [
       ...(isAbsolutePath ? [
-        <Row id="open-folder-in-explorer-option" index={0} key="open-folder-in-explorer" value={`Open folder in Explorer: "${query}"`} onClick={() => void openExplorerPath()} icon={IconSet.FOLDER_CLOSE} />,
+        <Row id="open-folder-in-explorer-option" index={0} key="open-folder-in-explorer" value={`Open folder in Explorer: "${trimmedQuery}"`} onClick={() => void openExplorerPath()} icon={IconSet.FOLDER_CLOSE} />,
       ] : []),
-      <QuickExtraPropertySearchOption
-        key="search-in-extra-property"
-        id="search-in-extra-property-option"
-        index={isAbsolutePath ? 1 : 0}
-        value={`Search for "${query}" in an extra property`}
-        query={query}
-        resetTextBox={resetTextBox}
-      />,
-      <Row
-        id="search-in-path-option"
-        index={isAbsolutePath ? 2 : 1}
-        key="search-in-path"
-        value={`Search in file paths for "${query}"`}
-        onClick={() => {
-          resetTextBox();
-          uiStore.addSearchCriteria(
-            new ClientStringSearchCriteria(undefined, 'absolutePath', query),
-          );
-        }}
-      />,
+      ...(isPathSearch ? [
+        <Row
+          id="search-in-path-option"
+          index={0}
+          key="search-in-path"
+          value={`Search in file paths for "${searchValue}"`}
+          onClick={() => {
+            resetTextBox();
+            if (searchValue) uiStore.addSearchCriteria(new ClientStringSearchCriteria(undefined, 'absolutePath', searchValue));
+          }}
+        />,
+      ] : []),
+      ...(!isPathSearch ? [
+        <QuickExtraPropertySearchOption
+          key="search-in-extra-property"
+          id="search-in-extra-property-option"
+          index={isAbsolutePath ? 1 : 0}
+          value={`Search for "${query}" in an extra property`}
+          query={query}
+          resetTextBox={resetTextBox}
+        />,
+        <Row
+          id="search-in-path-option"
+          index={isAbsolutePath ? 2 : 1}
+          key="search-in-path"
+          value={`Search in file paths for "${query}"`}
+          onClick={() => {
+            resetTextBox();
+            uiStore.addSearchCriteria(new ClientStringSearchCriteria(undefined, 'absolutePath', query));
+          }}
+        />,
+      ] : []),
       <Row
         id="advanced-search-option"
-        index={isAbsolutePath ? 3 : 2}
+        index={isAbsolutePath ? 3 : isPathSearch ? 1 : 2}
         key="advanced-search"
         value="Advanced search"
         onClick={uiStore.toggleAdvancedSearch}
