@@ -45,6 +45,7 @@ const workers: Worker[] = Array.from({ length: NUM_THUMBNAIL_WORKERS }, () =>
   new Worker(new URL('src/frontend/workers/thumbnailGenerator.worker', import.meta.url)),
 );
 const workerBusy = workers.map(() => false);
+const workerCurrentFile: (ID | undefined)[] = workers.map(() => undefined);
 const pending = new Map<ID, PendingRequest>();
 let nextSequence = 0;
 let schedulerInitialized = false;
@@ -71,12 +72,14 @@ const dispatchRequests = (): void => {
     if (!next) return;
     next.dispatched = true;
     workerBusy[workerIndex] = true;
+    workerCurrentFile[workerIndex] = next.msg.fileId;
     workers[workerIndex].postMessage(next.msg);
   }
 };
 
 const handleWorkerResponse = (workerIndex: number, fileId: ID, success: boolean): void => {
   workerBusy[workerIndex] = false;
+  workerCurrentFile[workerIndex] = undefined;
   finishRequest(fileId, success);
   dispatchRequests();
 };
@@ -159,7 +162,7 @@ export const useWorkerListener = () => {
       };
       worker.onerror = (error) => {
         console.error('Could not generate thumbnail', `worker ${workerIndex}`, error);
-        const fileId = (error as Error & { fileId?: ID }).fileId;
+        const fileId = workerCurrentFile[workerIndex];
         if (fileId !== undefined) handleWorkerResponse(workerIndex, fileId, false);
         else {
           workerBusy[workerIndex] = false;
