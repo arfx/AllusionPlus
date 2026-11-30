@@ -37,6 +37,7 @@ import {
   Selectable,
 } from 'kysely';
 import { kyselyLogger, migrateToLatest, PAD_STRING_LENGTH } from './config';
+import { ExplorerBookmarkDTO } from 'src/api/explorer-bookmark';
 import { DataStorage } from 'src/api/data-storage';
 import {
   OrderBy,
