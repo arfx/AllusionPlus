@@ -133,12 +133,8 @@ export class ClientLocation {
 
   index: number;
 
-  /**
-   * Extensions that the user has blocked from indexing.
-   * Files with these extensions are skipped during scan and live watching.
-   * Everything else is indexed regardless of extension.
-   */
-  blockedExtensions: Set<string>;
+  /** Allowlist of extensions that may be indexed and shown. */
+  enabledExtensions: Set<string>;
 
   /** Absolute paths loaded from .allusionignore — files and folders to skip during indexing */
   ignoredPaths: string[] = [];
@@ -159,7 +155,7 @@ export class ClientLocation {
     dateAdded: Date,
     subLocations: SubLocationDTO[],
     tags: ID[],
-    blockedExtensions: string[],
+    enabledExtensions: string[],
     index: number,
     isWatchingFiles: boolean,
   ) {
@@ -167,7 +163,7 @@ export class ClientLocation {
     this.id = id;
     this.path = path;
     this.dateAdded = dateAdded;
-    this.blockedExtensions = new Set(blockedExtensions);
+    this.enabledExtensions = new Set(enabledExtensions);
     this.index = index;
     this.isWatchingFiles = isWatchingFiles;
     this.isSettingWatcher = isWatchingFiles;
@@ -243,12 +239,9 @@ export class ClientLocation {
     console.debug(`[${this.name}] Reloaded ignore list: ${this.ignoredPaths.length} rule(s)`);
   }
 
-  /**
-   * Updates the blocked extension set when the user changes their preferences.
-   * Called by LocationStore after saving managed extensions.
-   */
-  updateBlockedExtensions(blockedExtensions: string[]): void {
-    this.blockedExtensions = new Set(blockedExtensions);
+  /** Updates the extension allowlist after the user saves File Formats settings. */
+  updateEnabledExtensions(enabledExtensions: string[]): void {
+    this.enabledExtensions = new Set(enabledExtensions);
   }
 
   @action setBroken(state: boolean): void {
@@ -422,12 +415,8 @@ export class ClientLocation {
     const directory = this.path.replace(/\\/g, '/');
 
     /**
-     * Determines whether a file or directory should be skipped.
-     * Under the new "index everything" model:
-     * - dot-prefixed names are always skipped (hidden / system files)
-     * - .allusionignore entries are skipped
-     * - files with a user-blocked extension are skipped
-     * - everything else is included, regardless of extension
+     * Only explicitly enabled file extensions are included.
+     * Dot-prefixed names and .allusionignore entries remain excluded.
      */
     const shouldIgnore = (filePath: string, dirent?: fse.Dirent): boolean => {
       const basename = SysPath.basename(filePath);
@@ -438,15 +427,11 @@ export class ClientLocation {
       // Skip .allusionignore entries
       if (isPathIgnored(filePath, this.ignoredPaths)) return true;
 
-      // Skip files with extensions the user has explicitly blocked
-      const ext = SysPath.extname(filePath).toLowerCase().slice(1);
-      if (ext && this.blockedExtensions.has(ext)) return true;
-
-      // For directories: always recurse (unless caught above)
+      // Directories are traversed; the allowlist applies to files only.
       if (dirent?.isDirectory()) return false;
 
-      // For files: include everything (any extension, or no extension)
-      return false;
+      const ext = SysPath.extname(filePath).toLowerCase().slice(1);
+      return !ext || !this.enabledExtensions.has(ext);
     };
 
     const getAllFilesRecursive = async (
@@ -593,7 +578,7 @@ export class ClientLocation {
     );
     await this.worker.watch(
       directory,
-      Array.from(this.blockedExtensions),
+      Array.from(this.enabledExtensions),
       snapshotFilePath,
       this.store.PARCEL_WATCHER_BACKEND,
       this.ignoredPaths,

@@ -35,12 +35,11 @@ export class FolderWatcherWorker {
   }
 
   /**
-   * Watches a directory for file changes. Picks up ALL file types by default.
-   * Only skips files whose extension is in the blockedExtensions list.
+   * Watches a directory and forwards only files whose extension is explicitly enabled.
    */
   async watch(
     directory: string,
-    blockedExtensions: string[],
+    enabledExtensions: string[],
     snapshotFilePath: string,
     backend: parcelWatcher.BackendType,
     ignorePaths: string[] = [],
@@ -62,9 +61,9 @@ export class FolderWatcherWorker {
           continue;
         }
 
-        // Skip files with a blocked extension
+        // Ignore extensionless files and formats outside the allowlist.
         const ext = SysPath.extname(event.path).toLowerCase().slice(1);
-        if (ext && blockedExtensions.includes(ext)) {
+        if (!ext || !enabledExtensions.includes(ext)) {
           continue;
         }
 

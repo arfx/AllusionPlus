@@ -65,8 +65,8 @@ export const ImageFormatPicker = observer(() => {
     locationStore.managedExtensions.slice().forEach((item) => {
       locationStore.removeManagedExtension(item.extension);
     });
-    // EXR remains the one built-in format disabled by default.
-    locationStore.addManagedExtension('exr');
+    BUILT_IN_FORMATS.forEach((extension) => locationStore.addManagedExtension(extension));
+    // EXR remains disabled by default.
     locationStore.toggleManagedExtension('exr');
     setInput('');
     setRemoveBlockedFiles(true);

@@ -31,7 +31,84 @@ type Preferences = { managedExtensions: ManagedExtension[] };
  * indexed by default; the only seeded entry blocks EXR, which is experimental
  * and can slow the app down. Users can unblock it or add their own entries.
  */
-const DEFAULT_MANAGED_EXTENSIONS: ManagedExtension[] = [{ extension: 'exr', blocked: true }];
+const DEFAULT_MANAGED_EXTENSIONS: ManagedExtension[] = [
+  {
+    "extension": "gif",
+    "blocked": false
+  },
+  {
+    "extension": "png",
+    "blocked": false
+  },
+  {
+    "extension": "apng",
+    "blocked": false
+  },
+  {
+    "extension": "jpg",
+    "blocked": false
+  },
+  {
+    "extension": "jpeg",
+    "blocked": false
+  },
+  {
+    "extension": "jfif",
+    "blocked": false
+  },
+  {
+    "extension": "webp",
+    "blocked": false
+  },
+  {
+    "extension": "avif",
+    "blocked": false
+  },
+  {
+    "extension": "tif",
+    "blocked": false
+  },
+  {
+    "extension": "tiff",
+    "blocked": false
+  },
+  {
+    "extension": "bmp",
+    "blocked": false
+  },
+  {
+    "extension": "ico",
+    "blocked": false
+  },
+  {
+    "extension": "svg",
+    "blocked": false
+  },
+  {
+    "extension": "psd",
+    "blocked": false
+  },
+  {
+    "extension": "kra",
+    "blocked": false
+  },
+  {
+    "extension": "exr",
+    "blocked": true
+  },
+  {
+    "extension": "mp4",
+    "blocked": false
+  },
+  {
+    "extension": "webm",
+    "blocked": false
+  },
+  {
+    "extension": "ogg",
+    "blocked": false
+  }
+];
 
 /**
  * Compares metadata of two files to determine whether the files are (likely to be) identical
@@ -88,11 +165,14 @@ class LocationStore {
     // Restore preferences
     try {
       const prefs = JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) || '') as Preferences;
-      const managed = prefs.managedExtensions ?? DEFAULT_MANAGED_EXTENSIONS;
-      runInAction(() => this.managedExtensions.replace(managed));
+      const saved = prefs.managedExtensions ?? [];
+      // Migrate former everything-in preferences while retaining explicit choices.
+      const merged = new Map(DEFAULT_MANAGED_EXTENSIONS.map((entry) => [entry.extension, entry]));
+      saved.forEach((entry) => merged.set(entry.extension, entry));
+      runInAction(() => this.managedExtensions.replace(Array.from(merged.values())));
     } catch (e) {
       // If no preferences found, use defaults
-      runInAction(() => this.managedExtensions.replace(DEFAULT_MANAGED_EXTENSIONS.slice()));
+      runInAction(() => this.managedExtensions.replace(DEFAULT_MANAGED_EXTENSIONS.map((entry) => ({ ...entry }))));
     }
     this.watcherSnapshotDirectory = await RendererMessenger.getWatcherSnapshotsDirectory();
 
@@ -126,7 +206,7 @@ class LocationStore {
             dir.dateAdded,
             dir.subLocations,
             dir.tags,
-            runInAction(() => this.blockedExtensions),
+            runInAction(() => this.enabledExtensions),
             dir.index ?? i,
             dir.isWatchingFiles,
           ),
@@ -690,7 +770,12 @@ class LocationStore {
     this.rootStore.fileStore.refetchFileCounts();
   }
 
-  /** Extensions the user has explicitly blocked from indexing. */
+  /** Only explicitly enabled extensions may be indexed or displayed. */
+  get enabledExtensions(): string[] {
+    return this.managedExtensions.filter((m) => !m.blocked).map((m) => m.extension);
+  }
+
+  /** Formats explicitly unchecked in the settings UI. */
   get blockedExtensions(): string[] {
     return this.managedExtensions.filter((m) => m.blocked).map((m) => m.extension);
   }
@@ -720,15 +805,15 @@ class LocationStore {
     }
   }
 
-  /** Persists the managed extensions and pushes the blocked set to every location. */
+  /** Persists the allowed formats and pushes the allowlist to every location. */
   @action.bound saveManagedExtensions(): void {
     localStorage.setItem(
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({ managedExtensions: this.managedExtensions.slice() } as Preferences, null, 2),
     );
-    const blocked = this.blockedExtensions;
+    const enabled = this.enabledExtensions;
     for (const location of this.locationList) {
-      location.updateBlockedExtensions(blocked);
+      location.updateEnabledExtensions(enabled);
     }
   }
 
