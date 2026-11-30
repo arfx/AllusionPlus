@@ -2066,6 +2066,7 @@ class UiStore {
       outlinerExpansion: this.outlinerExpansion.slice(),
       outlinerHeights: this.outlinerHeights.slice(),
       explorerIncludeSubfolders: this.explorerIncludeSubfolders,
+      explorerSearchInSelectedFolder: this.explorerSearchInSelectedFolder,
       autoDisableBulkTagNames: this.autoDisableBulkTagNames.slice(),
       bulkAutoRemoveStrings: this.bulkAutoRemoveStrings.slice(),
       outlinerWidth: this.outlinerWidth,
