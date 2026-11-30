@@ -15,11 +15,12 @@ const Outliner = () => {
     <nav id="outliner" aria-expanded={uiStore.isOutlinerOpen}>
       <div id="outliner-content" className={uiStore.showTreeConnectorLines ? 'show-hierarchy-connector' : ''}>
         {uiStore.isDockableSidebarEnabled ? (
-          <DockableSidebar panels={{
+          <DockableSidebar activatePanel={(uiStore.isFileTagsEditorOpen || uiStore.isFileExtraPropertiesEditorOpen || uiStore.isFileExifEditorOpen) ? 'file-editors' : null} panels={{
             locations: <LocationsPanel />,
             explorer: <ExplorerPanel />,
             'saved-searches': <SavedSearchesPanel />,
             tags: <TagsPanel className="dockable-tags-panel" />,
+            'file-editors': <FileEditorsPanel dockable />, 
           }} />
         ) : (
           <MultiSplit
@@ -35,7 +36,7 @@ const Outliner = () => {
             <SavedSearchesPanel />
           </MultiSplit>
         )}
-        <FileEditorsPanel />
+        {!uiStore.isDockableSidebarEnabled && <FileEditorsPanel />}
       </div>
       <OutlinerActionBar />
     </nav>

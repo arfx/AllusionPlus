@@ -19,7 +19,7 @@ const defaultPanel = {
   content: <></>,
 };
 
-const FileEditorsPanel = observer(({ className }: Partial<MultiSplitPaneProps>) => {
+const FileEditorsPanel = observer(({ className, dockable = false }: Partial<MultiSplitPaneProps> & { dockable?: boolean }) => {
   const { uiStore } = useStore();
 
   const getActivePanel = useRef((): typeof defaultPanel => {
@@ -85,11 +85,11 @@ const FileEditorsPanel = observer(({ className }: Partial<MultiSplitPaneProps>) 
       type={activePanel.type}
       title={activePanel.title}
       dataOpen={activePanel.isOpen}
-      isDocked={uiStore.areFileEditorsDocked}
+      isDocked={dockable || uiStore.areFileEditorsDocked}
       onBlur={activePanel.onBlur}
       ignoreOnBlur={activePanel.ignoreOnBlur}
       onToggleDock={uiStore.toggleFileEditorsDocked}
-      className={className}
+      className={[className, dockable ? 'dockable-file-editors' : ''].filter(Boolean).join(' ')}
       children={activePanel.content}
     />
   );

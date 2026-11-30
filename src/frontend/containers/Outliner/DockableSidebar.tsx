@@ -1,15 +1,16 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
 
-export type SidebarPanelId = 'locations' | 'explorer' | 'saved-searches' | 'tags';
+export type SidebarPanelId = 'locations' | 'explorer' | 'saved-searches' | 'tags' | 'file-editors';
 type PanelGroup = { id: string; title: string; panels: SidebarPanelId[]; activePanel: SidebarPanelId; height?: number; collapsed?: boolean };
 type SidebarLayout = { groups: PanelGroup[] };
 type DropTarget = { groupId: string; zone: 'center' | 'top' | 'bottom' };
 const STORAGE_KEY = 'allusion-dockable-sidebar-layout-v1';
-const PANEL_TITLES: Record<SidebarPanelId, string> = { locations: 'Locations', explorer: 'Explorer', 'saved-searches': 'Saved Searches', tags: 'Tags' };
-const PANEL_IDS: SidebarPanelId[] = ['locations', 'explorer', 'saved-searches', 'tags'];
+const PANEL_TITLES: Record<SidebarPanelId, string> = { locations: 'Locations', explorer: 'Explorer', 'saved-searches': 'Saved Searches', tags: 'Tags', 'file-editors': 'File Editor' };
+const PANEL_IDS: SidebarPanelId[] = ['locations', 'explorer', 'saved-searches', 'tags', 'file-editors'];
 const DEFAULT_LAYOUT: SidebarLayout = { groups: [
-  { id: 'browse', title: '', panels: ['locations', 'explorer', 'saved-searches'], activePanel: 'locations', height: 52 },
-  { id: 'organize', title: '', panels: ['tags'], activePanel: 'tags', height: 48 },
+  { id: 'browse', title: '', panels: ['locations', 'explorer', 'saved-searches'], activePanel: 'locations', height: 45 },
+  { id: 'organize', title: '', panels: ['tags'], activePanel: 'tags', height: 35 },
+  { id: 'file-editing', title: '', panels: ['file-editors'], activePanel: 'file-editors', height: 20 },
 ] };
 const PANEL_DRAG_TYPE = 'application/x-allusion-sidebar-panel';
 
@@ -27,11 +28,15 @@ const normalizeLayout = (candidate: unknown): SidebarLayout => {
     }).filter((group) => group.panels.length > 0);
   const missing = PANEL_IDS.filter((id) => !seen.has(id));
   if (!groups.length) return DEFAULT_LAYOUT;
-  if (missing.length) groups[0].panels.push(...missing);
+  if (missing.includes('file-editors')) {
+    groups.push({ id: 'file-editing', title: '', panels: ['file-editors'], activePanel: 'file-editors', height: 20 });
+  }
+  const otherMissing = missing.filter((id) => id !== 'file-editors');
+  if (otherMissing.length) groups[0].panels.push(...otherMissing);
   return { groups };
 };
 
-const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode> }) => {
+const DockableSidebar = ({ panels, activatePanel }: { panels: Record<SidebarPanelId, ReactNode>; activatePanel?: SidebarPanelId | null }) => {
   const [layout, setLayout] = useState<SidebarLayout>(() => {
     try { const stored = localStorage.getItem(STORAGE_KEY); return stored ? normalizeLayout(JSON.parse(stored)) : DEFAULT_LAYOUT; }
     catch { return DEFAULT_LAYOUT; }
@@ -45,6 +50,15 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
     catch (error) { console.warn('Could not persist sidebar panel layout', error); }
   }, [layout]);
   useEffect(() => () => resizeCleanup.current?.(), []);
+
+  useEffect(() => {
+    if (!activatePanel) return;
+    setLayout((current) => ({
+      groups: current.groups.map((group) => group.panels.includes(activatePanel)
+        ? { ...group, activePanel: activatePanel, collapsed: false }
+        : group),
+    }));
+  }, [activatePanel]);
 
   const selectPanel = (groupId: string, panelId: SidebarPanelId) => setLayout((current) => ({
     groups: current.groups.map((group) => group.id === groupId ? { ...group, activePanel: panelId } : group),
