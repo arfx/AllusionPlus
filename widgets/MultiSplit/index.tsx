@@ -79,7 +79,7 @@ const MultiSplit: React.FC<MultiSplitProps> = ({
   const orderedChildren = childList
     .map((child, index) => ({ child, index, id: originalIds[index] }))
     .sort((a, b) => storedOrder.indexOf(a.id) - storedOrder.indexOf(b.id));
-  const lastExpandedPanelIndex = expansion.lastIndexOf(true);
+  const lastExpandedPanelId = orderedChildren\n    .filter(({ index }) => expansion[index])\n    .at(-1)?.id;
 
   const reorder = (sourceId: string, targetId: string) => {
     if (!sourceId || sourceId === targetId) {
@@ -106,7 +106,7 @@ const MultiSplit: React.FC<MultiSplitProps> = ({
           height: heights[index],
           setHeight: (height: number) => handleSetHeight(index, height),
           className: `${expansion[index] ? 'expanded' : ''} ${
-            lastExpandedPanelIndex === index ? 'last-expanded' : ''
+            lastExpandedPanelId === id ? 'last-expanded' : ''
           } ${isOnlyExpanded ? 'only-expanded' : ''}`,
         };
         return (
