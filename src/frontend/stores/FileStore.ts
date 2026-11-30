@@ -1,5 +1,4 @@
 import fse from 'fs-extra';
-import { thumbnailFormat } from 'common/config';
 import { action, computed, makeObservable, observable, runInAction } from 'mobx';
 //import { setTimeout as delay } from 'node:timers/promises';
 
