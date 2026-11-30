@@ -184,6 +184,7 @@ export
  */
 const useThumbnailPriority = (fileId: string): 'visible' | 'prefetch' => {
   const [priority, setPriority] = useState<'visible' | 'prefetch'>('visible');
+  const priorityRef = useRef<'visible' | 'prefetch'>('visible');
 
   useEffect(() => {
     const gallery = document.querySelector('.masonry');
@@ -195,7 +196,11 @@ const useThumbnailPriority = (fileId: string): 'visible' | 'prefetch' => {
       const visible = cell.getBoundingClientRect();
       const viewport = gallery.getBoundingClientRect();
       const isVisible = visible.bottom > viewport.top && visible.top < viewport.bottom && visible.right > viewport.left && visible.left < viewport.right;
-      setPriority(isVisible ? 'visible' : 'prefetch');
+      const nextPriority = isVisible ? 'visible' : 'prefetch';
+      if (priorityRef.current !== nextPriority) {
+        priorityRef.current = nextPriority;
+        setPriority(nextPriority);
+      }
     };
 
     update();
