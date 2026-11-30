@@ -1,22 +1,33 @@
-/* Keep the Explorer header fixed; only the folder tree is allowed to scroll. */
-.section:has(.explorer-browser) {
+/* The Explorer owns its scrolling: the panel/header stay fixed while the tree scrolls. */
+.multi-split:has(.explorer-browser) {
+  overflow: hidden;
   min-height: 0;
+}
+
+.multi-split:has(.explorer-browser) > .section:has(.explorer-browser) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
   overflow: hidden;
 }
 
-.section:has(.explorer-browser) > header.explorer-panel-header {
-  position: relative;
+.section:has(> .resizable-collapse .explorer-browser) > header.explorer-panel-header {
   flex: 0 0 1.5rem;
+  min-height: 1.5rem;
+  position: relative;
   z-index: 2;
 }
 
-.section:has(.explorer-browser) > .resizable-collapse {
+.section:has(> .resizable-collapse .explorer-browser) > .resizable-collapse {
   flex: 1 1 0;
   min-height: 0;
+  height: auto !important;
   overflow: hidden;
 }
 
-.section:has(.explorer-browser) > .resizable-collapse > .collapse {
+.section:has(> .resizable-collapse .explorer-browser) > .resizable-collapse > .collapse {
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -57,7 +68,9 @@
 }
 
 .explorer-folder-row.selected {
-  background: var(--background-color-selected, rgba(100, 150, 220, 0.2));
+  background: var(--hover-color);
+  box-shadow: inset 2px 0 var(--accent-color);
+  color: var(--text-color-strong);
 }
 
 .explorer-folder-row:hover {
