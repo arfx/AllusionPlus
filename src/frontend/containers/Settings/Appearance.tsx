@@ -153,6 +153,12 @@ export const Appearance = observer(() => {
           Show filename
         </Toggle>
         <Toggle
+          checked={uiStore.isAnimatedThumbnailBadgeEnabled}
+          onChange={uiStore.toggleAnimatedThumbnailBadge}
+        >
+          Show animated media indicator
+        </Toggle>
+        <Toggle
           checked={uiStore.isThumbnailResolutionOverlayEnabled}
           onChange={uiStore.toggleThumbnailResolutionOverlay}
         >
@@ -222,7 +228,7 @@ export const Appearance = observer(() => {
         >
           <Radio value="auto">Auto</Radio>
           <Radio value="hover">Hover</Radio>
-          <Radio value="scrub">Scrub</Radio>
+          <Radio value="scrub">Hover + Scrub</Radio>
           <Radio value="disabled">Disabled</Radio>
         </RadioGroup>
       </div>

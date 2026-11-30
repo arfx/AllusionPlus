@@ -182,6 +182,7 @@ type PersistentPreferenceFields =
   | 'inheritedTagsVisibilityMode'
   | 'isThumbnailFilenameOverlayEnabled'
   | 'isThumbnailResolutionOverlayEnabled'
+  | 'isAnimatedThumbnailBadgeEnabled'
   | 'outlinerWidth'
   | 'outlinerExpansion'
   | 'outlinerHeights'
@@ -244,6 +245,7 @@ class UiStore {
     'visible-when-inherited';
   @observable isThumbnailFilenameOverlayEnabled: boolean = false;
   @observable isThumbnailResolutionOverlayEnabled: boolean = false;
+  @observable isAnimatedThumbnailBadgeEnabled: boolean = true;
   /** Refresh locations and detect file changes at startup  */
   @observable isRefreshLocationsStartupEnabled: boolean = false;
   /** Whether to restore the last search query on start-up */
@@ -598,6 +600,10 @@ class UiStore {
 
   @action.bound toggleThumbnailResolutionOverlay(): void {
     this.isThumbnailResolutionOverlayEnabled = !this.isThumbnailResolutionOverlayEnabled;
+  }
+
+  @action.bound toggleAnimatedThumbnailBadge(): void {
+    this.isAnimatedThumbnailBadgeEnabled = !this.isAnimatedThumbnailBadgeEnabled;
   }
 
   @action.bound setLargeThumbFullResThreshold(value: number): void {
@@ -1924,6 +1930,7 @@ class UiStore {
         this.areOutlinerActionBarLibraryButtonsVisible = Boolean(prefs.areOutlinerActionBarLibraryButtonsVisible ?? true);
         this.isThumbnailFilenameOverlayEnabled = Boolean(prefs.isThumbnailFilenameOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.isThumbnailResolutionOverlayEnabled = Boolean(prefs.isThumbnailResolutionOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
+        this.isAnimatedThumbnailBadgeEnabled = Boolean(prefs.isAnimatedThumbnailBadgeEnabled ?? true);
         this.areFileEditorsDocked = Boolean(prefs.areFileEditorsDocked ?? false);
         this.isFileTagsEditorOpen = Boolean(prefs.isFileTagsEditorOpen ?? false);
         this.isClearTagSelectorsOnSelectEnabled = Boolean(prefs.isClearTagSelectorsOnSelectEnabled ?? false); // eslint-disable-line prettier/prettier
@@ -2019,6 +2026,7 @@ class UiStore {
       thumbnailTagOverlayMode: this.thumbnailTagOverlayMode,
       inheritedTagsVisibilityMode: this.inheritedTagsVisibilityMode,
       isThumbnailResolutionOverlayEnabled: this.isThumbnailResolutionOverlayEnabled,
+      isAnimatedThumbnailBadgeEnabled: this.isAnimatedThumbnailBadgeEnabled,
       outlinerExpansion: this.outlinerExpansion.slice(),
       outlinerHeights: this.outlinerHeights.slice(),
       explorerIncludeSubfolders: this.explorerIncludeSubfolders,

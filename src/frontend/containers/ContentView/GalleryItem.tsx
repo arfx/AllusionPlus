@@ -14,6 +14,7 @@ import { getPlaceholderStyle } from '../../image/placeholderStyle';
 import { ITransform } from './Masonry/layout-helpers';
 import { GalleryVideoPlaybackMode } from 'src/frontend/stores/UiStore';
 import { thumbnailMaxSize } from 'common/config';
+import { decompressFrames, parseGIF } from 'gifuct-js';
 import { IncrementalTagItems } from 'src/frontend/components/FileTagsEditor';
 
 interface ItemProps {
@@ -23,6 +24,7 @@ interface ItemProps {
   forceNoThumbnail?: boolean;
   hovered?: boolean;
   scrubPosition?: number;
+  scrubbing?: boolean;
   galleryVideoPlaybackMode?: GalleryVideoPlaybackMode;
 }
 
@@ -41,23 +43,30 @@ export const MasonryCell = observer(
     const { uiStore, fileStore } = useStore();
     const [isHovered, setIsHovered] = useState(false);
     const [scrubPosition, setScrubPosition] = useState(0);
+    const [isScrubbing, setIsScrubbing] = useState(false);
     const style = { height, width, transform: `translate(${left}px,${top}px)` };
     const eventManager = useMemo(() => new CommandDispatcher(file), [file]);
 
     const handleMouseEnter = useCallback((): void => {
       setIsHovered(true);
+      setIsScrubbing(false);
     }, []);
     const handleMouseLeave = useCallback((): void => {
       setIsHovered(false);
+      setIsScrubbing(false);
       setScrubPosition(0);
     }, []);
     const handleMouseMove = useCallback((event: React.MouseEvent<HTMLDivElement>): void => {
-      if (uiStore.galleryVideoPlaybackMode !== 'scrub' || !isFileExtensionVideo(file.extension)) {
+      if (uiStore.galleryVideoPlaybackMode !== 'scrub' || !(isFileExtensionVideo(file.extension) || file.extension === 'gif')) {
         return;
       }
       const bounds = event.currentTarget.getBoundingClientRect();
-      if (bounds.width > 0) {
-        setScrubPosition(Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)));
+      if (bounds.width > 0 && bounds.height > 0) {
+        const scrubbing = event.clientY - bounds.top >= bounds.height / 2;
+        setIsScrubbing(scrubbing);
+        if (scrubbing) {
+          setScrubPosition(Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)));
+        }
       }
     }, [file.extension, uiStore.galleryVideoPlaybackMode]);
 
@@ -83,26 +92,37 @@ export const MasonryCell = observer(
           onDragEnd={eventManager.dragEnd}
           onMouseEnter={
             (uiStore.galleryVideoPlaybackMode === 'hover' || uiStore.galleryVideoPlaybackMode === 'scrub') &&
-            (isFileExtensionVideo(file.extension) || (uiStore.galleryVideoPlaybackMode === 'hover' && file.extension === 'gif'))
+            (isFileExtensionVideo(file.extension) || file.extension === 'gif')
               ? handleMouseEnter
               : (): void => {}
           }
           onMouseLeave={
             (uiStore.galleryVideoPlaybackMode === 'hover' || uiStore.galleryVideoPlaybackMode === 'scrub') &&
-            (isFileExtensionVideo(file.extension) || (uiStore.galleryVideoPlaybackMode === 'hover' && file.extension === 'gif'))
+            (isFileExtensionVideo(file.extension) || file.extension === 'gif')
               ? handleMouseLeave
               : (): void => {}
           }
-          onMouseMove={uiStore.galleryVideoPlaybackMode === 'scrub' && isFileExtensionVideo(file.extension) ? handleMouseMove : undefined}
+          onMouseMove={uiStore.galleryVideoPlaybackMode === 'scrub' && (isFileExtensionVideo(file.extension) || file.extension === 'gif') ? handleMouseMove : undefined}
         >
           <Thumbnail
             mounted={mounted}
             file={file}
             forceNoThumbnail={forceNoThumbnail}
             hovered={isHovered}
+            scrubbing={isScrubbing}
             scrubPosition={scrubPosition}
             galleryVideoPlaybackMode={uiStore.galleryVideoPlaybackMode}
           />
+          {uiStore.isAnimatedThumbnailBadgeEnabled && (file.extension === 'gif' || isFileExtensionVideo(file.extension)) && (
+            <span
+              className="thumbnail-animated-badge"
+              title={file.extension === 'gif' ? 'Animated GIF' : 'Video'}
+              aria-label={file.extension === 'gif' ? 'Animated GIF' : 'Video'}
+              style={{ position: 'absolute', top: 6, right: 6, zIndex: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 3, borderRadius: 3, background: 'rgba(0, 0, 0, 0.7)', color: '#fff', pointerEvents: 'none' }}
+            >
+              {IconSet.MEDIA}
+            </span>
+          )}
           {file.hasCustomThumbnail && (
             <div
               className="placeholder-frame"
@@ -156,7 +176,7 @@ export const MasonryCell = observer(
 // TODO: When a filename contains https://x/y/z.abc?323 etc., it can't be found
 // e.g. %2F should be %252F on filesystems. Something to do with decodeURI, but seems like only on the filename - not the whole path
 export const Thumbnail = observer(
-  ({ file, mounted, forceNoThumbnail, hovered, scrubPosition = 0, galleryVideoPlaybackMode }: ItemProps) => {
+  ({ file, mounted, forceNoThumbnail, hovered, scrubbing = false, scrubPosition = 0, galleryVideoPlaybackMode }: ItemProps) => {
     const { uiStore, imageLoader } = useStore();
     const { thumbnailPath, isBroken } = file;
     const [isPlaying, setIsPlaying] = useState<boolean | undefined>(undefined);
@@ -243,13 +263,13 @@ export const Thumbnail = observer(
       if (!(file.extension === 'gif' || isFileExtensionVideo(file.extension))) {
         return;
       }
-      if (hovered) {
+      if (hovered && (file.extension !== 'gif' || !scrubbing)) {
         setIsPlaying(true);
       } else if (isPlaying !== undefined) {
         setIsPlaying(false);
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [file.extension, hovered]);
+    }, [file.extension, hovered, scrubbing]);
     useEffect(() => {
       if (!(file.extension === 'gif' || isFileExtensionVideo(file.extension))) {
         return;
@@ -265,12 +285,13 @@ export const Thumbnail = observer(
     const is_lowres = !(file.width > thumbnailMaxSize || file.height > thumbnailMaxSize);
     const is_pixelated = is_lowres && uiStore.upscaleMode === 'pixelated';
     const autoPlay = galleryVideoPlaybackMode === 'auto' ||
-      (galleryVideoPlaybackMode === 'hover' && Boolean(hovered));
+      (galleryVideoPlaybackMode === 'hover' && Boolean(hovered)) ||
+      (galleryVideoPlaybackMode === 'scrub' && Boolean(hovered) && !scrubbing);
 
     // In scrub mode, seek to the horizontal mouse position without starting playback.
     useEffect(() => {
       const video = videoRef.current;
-      if (galleryVideoPlaybackMode !== 'scrub' || !hovered || !videoReady || !video || !Number.isFinite(video.duration)) {
+      if (galleryVideoPlaybackMode !== 'scrub' || !hovered || !scrubbing || !videoReady || !video || !Number.isFinite(video.duration)) {
         return;
       }
       const targetTime = Math.max(0, Math.min(video.duration - 0.01, video.duration * scrubPosition));
@@ -282,7 +303,7 @@ export const Thumbnail = observer(
           // Seeking can briefly fail while a video is changing source or loading metadata.
         }
       }
-    }, [galleryVideoPlaybackMode, hovered, scrubPosition, src, videoReady]);
+    }, [galleryVideoPlaybackMode, hovered, scrubbing, scrubPosition, src, videoReady]);
 
     const props = useMemo(() => {
       const props = {
@@ -317,6 +338,8 @@ export const Thumbnail = observer(
     if (imageSource.tag === 'ready' && 'err' in imageSource.value) {
       return <span className="image-error" />;
     }
+    const isGifScrubbing = galleryVideoPlaybackMode === 'scrub' && hovered && scrubbing && file.extension === 'gif';
+
     return (
       <>
         {useVideo ? (
@@ -329,17 +352,132 @@ export const Thumbnail = observer(
             />
           </>
         ) : (
-          <img
-            ref={thumbnailRef}
-            {...props}
-            style={{ ...props.style, display: loading ? 'none' : 'block' }}
-          />
+          <>
+            <img
+              ref={thumbnailRef}
+              {...props}
+              style={{ ...props.style, display: loading ? 'none' : 'block' }}
+            />
+            {isGifScrubbing && <GifScrubPreview file={file} position={scrubPosition} />}
+          </>
         )}
         {loading && <span className="image-loading" />}
       </>
     );
   },
 );
+
+
+interface GifScrubFrame {
+  time: number;
+  imageData: ImageData;
+}
+
+const GifScrubPreview = ({ file, position }: { file: ClientFile; position: number }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [frames, setFrames] = useState<GifScrubFrame[]>([]);
+  const [canvasSize, setCanvasSize] = useState<[number, number]>([0, 0]);
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFrames([]);
+    fse.readFile(file.absolutePath).then((buffer) => {
+      if (cancelled) return;
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;
+      const gif = parseGIF(arrayBuffer);
+      const decodedFrames = decompressFrames(gif, true);
+      const width = gif.lsd.width;
+      const height = gif.lsd.height;
+      if (!width || !height || !decodedFrames.length) return;
+
+      const sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = width;
+      sourceCanvas.height = height;
+      const sourceContext = sourceCanvas.getContext('2d');
+      if (!sourceContext) return;
+
+      const scale = Math.min(1, 384 / Math.max(width, height));
+      const outputWidth = Math.max(1, Math.round(width * scale));
+      const outputHeight = Math.max(1, Math.round(height * scale));
+      const outputCanvas = document.createElement('canvas');
+      outputCanvas.width = outputWidth;
+      outputCanvas.height = outputHeight;
+      const outputContext = outputCanvas.getContext('2d');
+      if (!outputContext) return;
+
+      const stride = Math.max(1, Math.ceil(decodedFrames.length / 60));
+      const snapshots: GifScrubFrame[] = [];
+      let elapsed = 0;
+      let previousFrame: (typeof decodedFrames)[number] | null = null;
+      let previousRestore: ImageData | null = null;
+
+      decodedFrames.forEach((frame, index) => {
+        if (previousFrame) {
+          if (previousFrame.disposalType === 2) {
+            const previous = previousFrame.dims;
+            sourceContext.clearRect(previous.left, previous.top, previous.width, previous.height);
+          } else if (previousFrame.disposalType === 3 && previousRestore) {
+            sourceContext.putImageData(previousRestore, 0, 0);
+          }
+        }
+
+        const restoreBeforeDraw = frame.disposalType === 3
+          ? sourceContext.getImageData(0, 0, width, height)
+          : null;
+        const framePatch = new ImageData(frame.patch, frame.dims.width, frame.dims.height);
+        sourceContext.putImageData(framePatch, frame.dims.left, frame.dims.top);
+
+        if (index % stride === 0 || index === decodedFrames.length - 1) {
+          outputContext.clearRect(0, 0, outputWidth, outputHeight);
+          outputContext.drawImage(sourceCanvas, 0, 0, outputWidth, outputHeight);
+          snapshots.push({ time: elapsed, imageData: outputContext.getImageData(0, 0, outputWidth, outputHeight) });
+        }
+
+        elapsed += Math.max(20, Number(frame.delay) || 100);
+        previousFrame = frame;
+        previousRestore = restoreBeforeDraw;
+      });
+
+      if (!cancelled) {
+        setCanvasSize([outputWidth, outputHeight]);
+        setDuration(Math.max(1, elapsed));
+        setFrames(snapshots);
+      }
+    }).catch((error) => {
+      console.warn('Could not decode GIF for thumbnail scrubbing', error);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [file.absolutePath]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !frames.length || !canvasSize[0] || !canvasSize[1]) return;
+    canvas.width = canvasSize[0];
+    canvas.height = canvasSize[1];
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const targetTime = Math.max(0, Math.min(duration - 1, duration * position));
+    let selectedFrame = frames[0];
+    for (let index = 1; index < frames.length; index++) {
+      if (frames[index].time > targetTime) break;
+      selectedFrame = frames[index];
+    }
+    context.putImageData(selectedFrame.imageData, 0, 0);
+  }, [canvasSize, duration, frames, position]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none', display: frames.length ? 'block' : 'none' }}
+    />
+  );
+};
 
 const getThumbnail = action((file: ClientFile) => file.thumbnailPath);
 
