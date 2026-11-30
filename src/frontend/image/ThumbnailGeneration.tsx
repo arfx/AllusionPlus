@@ -221,10 +221,7 @@ export const useWorkerListener = () => {
         }
       };
     });
-    return () => {
-      // Workers are app-wide services, not component-owned resources.
-      // Keep them alive across React remounts (e.g. StrictMode) to avoid terminating in-flight jobs.
-    };
+    return undefined;
   }, []);
 };
 
