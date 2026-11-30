@@ -476,14 +476,14 @@ const FolderBookmarks = observer(({ onEdit, onDelete }: IFolderBookmarksProps) =
 });
 const SavedSearchesPanel = observer((props: Partial<MultiSplitPaneProps>) => {
   const rootStore = useStore();
-  const { searchStore, uiStore } = rootStore;
+  const { searchStore, uiStore, explorerBookmarkStore } = rootStore;
 
   const isEmpty = searchStore.searchList.length === 0;
 
   const [editableSearch, setEditableSearch] = useState<ClientFileSearchItem>();
   const [deletableSearch, setDeletableSearch] = useState<ClientFileSearchItem>();
   const [editableBookmark, setEditableBookmark] = useState<ExplorerBookmarkDTO>();
-  const [deletableBookmark, setDeletableBookmark] = useState<ExplorerBookmark>();
+  const [deletableBookmark, setDeletableBookmark] = useState<ExplorerBookmarkDTO>();
 
   const saveCurrentSearch = async () => {
     const savedSearch = await searchStore.create(
