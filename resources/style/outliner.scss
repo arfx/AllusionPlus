@@ -15,6 +15,10 @@
 
   top: 0rem;
 
+  #outliner.actionbar-hidden & {
+    bottom: 0;
+  }
+
   &:hover header [role='toolbar'] {
     opacity: 1;
   }
