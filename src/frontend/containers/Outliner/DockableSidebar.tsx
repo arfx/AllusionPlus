@@ -105,7 +105,7 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
             <div className="dockable-panel-tabs">
               <span className="dockable-group-title" draggable
                 onDragStart={(event) => { event.dataTransfer.setData(GROUP_DRAG_TYPE, group.id); event.dataTransfer.effectAllowed = 'move'; }}
-                title="Drag to reorder group">⠿ {group.title}</span>
+                title="Drag to reorder group" aria-label="Reorder panel group">⠿</span>
               {group.panels.map((panelId, index) => (
                 <button type="button" key={panelId}
                   className={`dockable-panel-tab ${group.activePanel === panelId ? 'active' : ''}`}

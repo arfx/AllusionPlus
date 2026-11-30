@@ -317,3 +317,14 @@
   > .section { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden;
     > .resizable-collapse { flex: 1 1 auto; min-height: 0; overflow: auto; } } }
 .dockable-panel-empty { margin: auto; padding: 1rem; color: var(--text-color-muted); font-size: 0.75rem; }
+
+.dockable-panel-group-remove {
+  flex: 0 0 auto;
+  margin-left: auto;
+  border: 0;
+  padding: 0 0.55rem;
+  background: transparent;
+  color: var(--text-color-muted);
+  cursor: pointer;
+  &:hover { color: var(--text-color-strong); background: var(--hover-color); }
+}
