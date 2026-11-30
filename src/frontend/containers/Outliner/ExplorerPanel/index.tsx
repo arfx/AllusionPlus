@@ -51,9 +51,22 @@ const FolderNode = ({
   const isSelected = selectedPath === entry.path;
 
   useEffect(() => {
-    if (isSelected) {
-      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-    }
+    if (!isSelected || !rowRef.current) return;
+
+    // Scroll only the Explorer tree viewport and align the selected folder
+    // near its top. scrollIntoView() can also move outer panel containers.
+    const row = rowRef.current;
+    const scrollContainer = row.closest('.explorer-folder-tree-scroll') as HTMLElement | null;
+    if (!scrollContainer) return;
+
+    const rowTop = row.getBoundingClientRect().top;
+    const containerTop = scrollContainer.getBoundingClientRect().top;
+    const targetScrollTop = scrollContainer.scrollTop + rowTop - containerTop - 8;
+
+    scrollContainer.scrollTo({
+      top: Math.max(0, targetScrollTop),
+      behavior: 'smooth',
+    });
   }, [isSelected, revealVersion]);
 
   const isExpanded = expandedPaths.has(entry.path);
