@@ -38,6 +38,8 @@ export default Searchbar;
 
 import {
   ClientExtraPropertySearchCriteria,
+  ClientFileSearchCriteria,
+  ClientNumberSearchCriteria,
   ClientStringSearchCriteria,
   ClientTagSearchCriteria,
   CustomKeyDict,
