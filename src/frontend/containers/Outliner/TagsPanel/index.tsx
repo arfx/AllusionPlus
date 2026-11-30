@@ -41,6 +41,10 @@ export const OutlinerActionBar = observer(() => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (!uiStore.areOutlinerActionBarLibraryButtonsVisible && fileStore.numMissingFiles === 0) {
+    return null;
+  }
+
   return (
     <Toolbar id="actionbar" label="Action Bar" controls="content-view">
       {uiStore.areOutlinerActionBarLibraryButtonsVisible && <>
