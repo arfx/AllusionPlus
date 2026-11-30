@@ -131,18 +131,17 @@ export const generateThumbnailUsingWorker = action(
         fileId: file.id,
       };
 
-      const request: PendingRequest = {
+      const request = {
         msg,
         priority,
         sequence: nextSequence++,
         dispatched: false,
         waitingForVideo: isFileExtensionVideo(file.extension),
         callbacks: [
-          (success) =>
+          (success: boolean) =>
             success ? resolve() : reject(new Error('Thumbnail generation failed')),
         ],
-        timer: undefined as unknown as ReturnType<typeof setTimeout>,
-      };
+      } as Omit<PendingRequest, 'timer'> & { timer?: ReturnType<typeof setTimeout> };
 
       request.timer = setTimeout(() => {
         const current = pending.get(file.id);
