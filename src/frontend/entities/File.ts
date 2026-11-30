@@ -50,6 +50,7 @@ export class ClientFile {
   private store: FileStore;
   private saveHandler: IReactionDisposer;
   private autoSave: boolean = true;
+  private readonly onChange?: (file: FileDTO) => void;
 
   readonly ino: string;
   readonly id: ID;
@@ -83,6 +84,7 @@ export class ClientFile {
     options: { absolutePath?: string; autoSave?: boolean; onChange?: (file: FileDTO) => void } = {},
   ) {
     this.store = store;
+    this.onChange = options.onChange;
 
     this.ino = fileProps.ino;
     this.id = fileProps.id;
@@ -117,6 +119,8 @@ export class ClientFile {
         // Remove reactive properties, since observable props are not accepted in the backend
         if (this.autoSave) {
           this.store.save(file);
+        } else {
+          this.onChange?.(file);
         }
       },
       { delay: 500 },
