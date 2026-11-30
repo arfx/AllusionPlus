@@ -509,6 +509,7 @@ const SavedSearchesPanel = observer((props: Partial<MultiSplitPaneProps>) => {
       <MultiSplitPane
         id="saved-searches"
         title="Saved Searches"
+        headerProps={{ className: 'saved-searches-panel-header' }}
         headerToolbar={
           <Toolbar controls="saved-searches-list" isCompact>
             <ToolbarButton
