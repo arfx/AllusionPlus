@@ -162,14 +162,14 @@ const QuickSearchList = observer(() => {
           criteria.push(new ClientExtraPropertySearchCriteria(
             undefined, 'extraProperties', [property.id, searchTerm], 'contains',
           ));
-        } else if (/^[-+]?\\d+(?:\\.\\d+)?$/.test(searchTerm)) {
+        } else if (/^[-+]?\d+(?:\.\d+)?$/.test(searchTerm)) {
           criteria.push(new ClientExtraPropertySearchCriteria(
             undefined, 'extraProperties', [property.id, Number(searchTerm)], 'equals',
           ));
         }
       }
 
-      if (/^\\d+(?:\\.\\d+)?$/.test(searchTerm)) {
+      if (/^\d+(?:\.\d+)?$/.test(searchTerm)) {
         const numericValue = Number(searchTerm);
         criteria.push(
           new ClientNumberSearchCriteria(undefined, 'width', numericValue, 'equals'),
