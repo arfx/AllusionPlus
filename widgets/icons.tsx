@@ -105,6 +105,7 @@ import THUMB_SM from 'resources/icons/thumb-sm.svg';
 import THUMB_MD from 'resources/icons/thumb-md.svg';
 import THUMB_BG from 'resources/icons/thumb-bg.svg';
 import TREE_LIST from 'resources/icons/tree-list.svg';
+import TARGET from 'resources/icons/target.svg';
 import VIEW_GRID from 'resources/icons/view-grid.svg';
 import VIEW_LIST from 'resources/icons/view-list.svg';
 import VIEW_MASONRY_H from 'resources/icons/view-masonry-h.svg';
@@ -211,6 +212,7 @@ const IconSet = {
   THUMB_MD: toSvg(THUMB_MD),
   THUMB_BG: toSvg(THUMB_BG),
   TREE_LIST: toSvg(TREE_LIST),
+  TARGET: toSvg(TARGET),
   VIEW_GRID: toSvg(VIEW_GRID),
   VIEW_LIST: toSvg(VIEW_LIST),
   VIEW_MASONRY_V: toSvg(VIEW_MASONRY_V),
