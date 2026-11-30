@@ -224,6 +224,9 @@ export const Thumbnail = observer(
       setLoadError(false);
     }, [fileId]);
     useEffect(() => {
+      setVideoReady(false);
+    }, [src]);
+    useEffect(() => {
       if (imageSource.tag === 'ready') {
         if ('ok' in imageSource.value) {
           setSrc(imageSource.value.ok);
