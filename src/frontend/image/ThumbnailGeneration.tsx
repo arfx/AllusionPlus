@@ -38,9 +38,9 @@ type PendingRequest = {
   dispatched: boolean;
   waitingForVideo: boolean;
   dispatchedWorker?: number;
+  timedOut?: boolean;
   callbacks: Callback[];
   timer: ReturnType<typeof setTimeout>;
-  timedOut?: boolean;
   cancelVideo?: () => void;
 };
 type Callback = (success: boolean) => void;
