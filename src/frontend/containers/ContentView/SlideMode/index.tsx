@@ -193,6 +193,8 @@ const SlideView = observer(({ width, height }: SlideViewProps) => {
           transitionEnd={uiStore.isSlideMode ? undefined : transitionStart}
           onClose={uiStore.disableSlideMode}
           upscaleMode={uiStore.upscaleMode}
+          fitImagesToWindow={uiStore.fitImagesToWindow}
+          upscaleSmallImages={uiStore.upscaleSmallImages}
         />
       )}
       <NavigationButtons
@@ -214,6 +216,8 @@ interface ZoomableImageProps {
   transitionEnd?: SlideTransform;
   onClose: () => void;
   upscaleMode: UpscaleMode;
+  fitImagesToWindow: boolean;
+  upscaleSmallImages: boolean;
 }
 
 const ZoomableImage: React.FC<ZoomableImageProps> = ({
@@ -225,6 +229,8 @@ const ZoomableImage: React.FC<ZoomableImageProps> = ({
   transitionEnd,
   onClose,
   upscaleMode,
+  fitImagesToWindow,
+  upscaleSmallImages,
 }: ZoomableImageProps) => {
   const { imageLoader } = useStore();
   const { absolutePath, width: imgWidth, height: imgHeight } = file;
@@ -314,6 +320,10 @@ const ZoomableImage: React.FC<ZoomableImageProps> = ({
           transitionEnd={transitionEnd}
           onClose={onClose}
           upscaleMode={upscaleMode}
+
+          fitImagesToWindow={fitImagesToWindow}
+
+          upscaleSmallImages={upscaleSmallImages}
         >
           {(props) => (
             <video
@@ -343,6 +353,10 @@ const ZoomableImage: React.FC<ZoomableImageProps> = ({
         transitionEnd={transitionEnd}
         onClose={onClose}
         upscaleMode={upscaleMode}
+
+        fitImagesToWindow={fitImagesToWindow}
+
+        upscaleSmallImages={upscaleSmallImages}
       >
         {(props) => (
           <img
