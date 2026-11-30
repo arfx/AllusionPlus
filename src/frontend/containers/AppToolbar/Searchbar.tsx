@@ -58,7 +58,8 @@ import { RowProps } from 'widgets/combobox/Grid';
 import ReactDOM from 'react-dom';
 
 const QuickSearchList = observer(() => {
-  const { uiStore, tagStore, locationStore, extraPropertyStore } = useStore();
+  const rootStore = useStore();
+  const { uiStore, tagStore, locationStore, extraPropertyStore } = rootStore;
 
   const selection = useComputed(() => {
     const selectedItems: ClientTag[] = [];
@@ -182,10 +183,10 @@ const QuickSearchList = observer(() => {
       generateId(),
       `Quick search: ${searchTerm}`,
       'or',
-      criteria.map((criterion) => criterion.serialize(undefined)),
+      criteria.map((criterion) => criterion.serialize(rootStore)),
     );
     uiStore.addSearchCriterias(searchGroup);
-  }, [extraPropertyStore, tagStore, uiStore]);
+  }, [extraPropertyStore, rootStore, tagStore, uiStore]);
 
   const renderCreateOption = useRef((query: string, resetTextBox: () => void) => {
     const trimmedQuery = query.trim();
