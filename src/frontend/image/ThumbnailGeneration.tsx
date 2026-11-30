@@ -45,9 +45,8 @@ type PendingRequest = {
 };
 type Callback = (success: boolean) => void;
 
-const workers: Worker[] = Array.from({ length: NUM_THUMBNAIL_WORKERS }, () =>
-  new Worker(new URL('src/frontend/workers/thumbnailGenerator.worker', import.meta.url)),
-);
+const workers: Worker[] = [];
+let workerCreationError: Error | undefined;
 const workerBusy = workers.map(() => false);
 const workerCurrentFile: (ID | undefined)[] = workers.map(() => undefined);
 const pending = new Map<ID, PendingRequest>();
@@ -66,7 +65,7 @@ const finishRequest = (fileId: ID, success: boolean): void => {
 };
 
 const dispatchRequests = (): void => {
-  if (!schedulerInitialized) return;
+  if (!schedulerInitialized || workerCreationError) return;
   for (let workerIndex = 0; workerIndex < workers.length; workerIndex++) {
     if (workerBusy[workerIndex]) continue;
     const next = [...pending.values()]
@@ -189,7 +188,20 @@ export const generateThumbnailUsingWorker = action(
 export const useWorkerListener = () => {
   useEffect(() => {
     if (schedulerInitialized) return;
-    schedulerInitialized = true;
+    try {
+      if (workers.length === 0) {
+        for (let i = 0; i < NUM_THUMBNAIL_WORKERS; i++) {
+          workers.push(new Worker(new URL('src/frontend/workers/thumbnailGenerator.worker', import.meta.url)));
+          workerBusy.push(false);
+          workerCurrentFile.push(undefined);
+        }
+      }
+      schedulerInitialized = true;
+    } catch (error) {
+      workerCreationError = error instanceof Error ? error : new Error(String(error));
+      console.error('Could not initialize thumbnail workers', workerCreationError);
+      return;
+    }
     workers.forEach((worker, workerIndex) => {
       worker.onmessage = (event: MessageEvent<IThumbnailMessageResponse>) => {
         handleWorkerResponse(workerIndex, event.data.fileId, Boolean(event.data.thumbnailPath));
