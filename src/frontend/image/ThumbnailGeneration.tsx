@@ -214,11 +214,7 @@ export const useWorkerListener = (): void => {
 
     workers.forEach((worker, workerIndex) => {
       worker.onmessage = (event: MessageEvent<IThumbnailMessageResponse>) => {
-        handleWorkerResponse(
-          workerIndex,
-          event.data.fileId,
-          Boolean(event.data.thumbnailPath),
-        );
+        handleWorkerResponse(workerIndex, event.data.fileId, Boolean(event.data.thumbnailPath));
       };
       worker.onerror = (error) => {
         console.error('Could not generate thumbnail', `worker ${workerIndex}`, error);
