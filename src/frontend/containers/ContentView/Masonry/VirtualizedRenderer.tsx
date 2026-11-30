@@ -49,7 +49,6 @@ const VirtualizedRenderer = observer(
     const scrollAnchor = useRef<HTMLDivElement>(null);
     const [startRenderIndex, setStartRenderIndex] = useState(0);
     const [endRenderIndex, setEndRenderIndex] = useState(0);
-    const viewportRangeRef = useRef({ start: 0, end: 0 });
     const numImages = fileStore.fileDimensions.length;
     const { isSlideMode, firstItemIndex: firstItem } = uiStore;
 
@@ -67,7 +66,6 @@ const VirtualizedRenderer = observer(
         const end = findViewportEdge(yOffset + viewportHeight + overdraw, numImages, layout);
 
         const boundedEnd = Math.min(end, start + 512);
-        viewportRangeRef.current = { start: firstImageIndex, end: findViewportEdge(yOffset + viewportHeight, numImages, layout) };
         setStartRenderIndex(start);
         // Keep the existing safety bound. Thumbnail scheduling uses the actual viewport range,
         // not the overscan window, so visible work always outranks speculative work.
@@ -210,13 +208,7 @@ const VirtualizedRenderer = observer(
 
     return (
       // One div as the scrollable viewport
-      <div
-        className={className}
-        onScroll={handleScroll}
-        ref={wrapperRef}
-        data-thumbnail-visible-start={viewportRangeRef.current.start}
-        data-thumbnail-visible-end={viewportRangeRef.current.end}
-      >
+      <div className={className} onScroll={handleScroll} ref={wrapperRef}>
         {/* One div for the content */}
         <div style={{ width: containerWidth, height: containerHeight }}>
           {images.slice(startRenderIndex, endRenderIndex + 1).map((im, index) => {
