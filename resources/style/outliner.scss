@@ -293,16 +293,25 @@
 }
 
  
- // Dockable sidebar panel groups
+
+/* Dockable sidebar panel groups */
 .dockable-sidebar { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .dockable-sidebar-groups { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-.dockable-panel-group { display: flex; flex: 1 1 0; flex-direction: column; min-height: 5rem; overflow: hidden; border-top: 1px solid var(--border-color); &:first-child { border-top: 0; } }
+.dockable-panel-group { position: relative; display: flex; flex-direction: column; min-height: 5rem; overflow: hidden; border-top: 1px solid var(--border-color); }
+.dockable-panel-group:first-child { border-top: 0; }
 .dockable-panel-tabs { display: flex; flex: 0 0 auto; align-items: stretch; min-height: 1.75rem; overflow-x: auto; background: var(--background-color); border-bottom: 1px solid var(--border-color); }
-.dockable-panel-tab, .dockable-panel-add, .dockable-panel-group-remove { flex: 0 0 auto; border: 0; border-right: 1px solid var(--border-color); padding: 0.25rem 0.5rem; background: transparent; color: var(--text-color-muted); font-size: 0.6875rem; white-space: nowrap; cursor: pointer; &:hover { background: var(--hover-color); color: var(--text-color-strong); } }
-.dockable-panel-tab { cursor: grab; &.active { color: var(--text-color-strong); background: var(--background-color-secondary); box-shadow: inset 0 -2px 0 var(--accent-color); } }
+.dockable-panel-tab, .dockable-panel-add, .dockable-panel-group-remove { flex: 0 0 auto; border: 0; border-right: 1px solid var(--border-color); padding: 0.25rem 0.5rem; background: transparent; color: var(--text-color-muted); font-size: 0.6875rem; white-space: nowrap; cursor: pointer; }
+.dockable-panel-tab:hover, .dockable-panel-add:hover, .dockable-panel-group-remove:hover { background: var(--hover-color); color: var(--text-color-strong); }
+.dockable-panel-tab { cursor: grab; }
+.dockable-panel-tab.active { color: var(--text-color-strong); background: var(--background-color-secondary); box-shadow: inset 0 -2px 0 var(--accent-color); }
 .dockable-panel-add { margin-left: auto; padding-inline: 0.6rem; font-size: 0.9rem; }
 .dockable-panel-group-remove { border-right: 0; padding-inline: 0.55rem; }
 .dockable-panel-content { position: relative; display: flex; flex: 1 1 auto; min-height: 0; overflow: auto; }
-.dockable-panel-view { flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; > .section { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; > .resizable-collapse { flex: 1 1 auto; min-height: 0; overflow: auto; } } }
+.dockable-panel-view { flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
 .dockable-panel-empty { margin: auto; padding: 1rem; color: var(--text-color-muted); font-size: 0.75rem; }
-.dockable-panel-resize { flex: 0 0 5px; cursor: row-resize; background: transparent; position: relative; z-index: 2; touch-action: none; &:hover, &:active { background: var(--accent-color); opacity: 0.45; } }
+.dockable-panel-resize { flex: 0 0 5px; cursor: row-resize; background: transparent; position: relative; z-index: 2; touch-action: none; }
+.dockable-panel-resize:hover, .dockable-panel-resize:active { background: var(--accent-color); opacity: 0.45; }
+.dockable-drop-preview { position: absolute; z-index: 30; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent-color); background: var(--background-color-secondary); color: var(--text-color-strong); font-size: 0.8rem; font-weight: 600; pointer-events: none; text-align: center; opacity: 0.94; }
+.dockable-drop-preview.center { inset: 1.75rem 0 0; border-style: solid; }
+.dockable-drop-preview.top { top: 0; left: 0; right: 0; height: 22%; }
+.dockable-drop-preview.bottom { bottom: 0; left: 0; right: 0; height: 22%; }
