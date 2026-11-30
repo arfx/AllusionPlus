@@ -37,6 +37,7 @@ export interface TagSelectorProps {
   onClear: () => void;
   disabled?: boolean;
   suggestionsEnabled?: boolean;
+  onSubmitQuery?: (query: string) => void;
   onPaste?: (event: React.ClipboardEvent<HTMLInputElement>) => void;
   extraIconButtons?: ReactElement;
   renderCreateOption?: (
@@ -66,6 +67,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
     onClear,
     disabled,
     suggestionsEnabled = true,
+    onSubmitQuery,
     onPaste,
     extraIconButtons,
     renderCreateOption,
@@ -142,6 +144,14 @@ const TagSelector = observer((props: TagSelectorProps) => {
             onDeselect(lastExplicitTag);
           }
         }
+      } else if (e.key === 'Enter' && !suggestionsEnabled) {
+        e.preventDefault();
+        e.stopPropagation();
+        const submittedQuery = query.trim();
+        if (submittedQuery) {
+          onSubmitQuery?.(submittedQuery);
+          setIsOpen(false);
+        }
       } else if (e.key === 'Tab' && suggestionsEnabled) {
         handleTabTagAutocomplete(e);
       } else if (e.key === 'Escape') {
@@ -166,6 +176,8 @@ const TagSelector = observer((props: TagSelectorProps) => {
       handleGalleryInput,
       handleGridFocus,
       suggestionsEnabled,
+      onSubmitQuery,
+      query,
     ],
   );
 
