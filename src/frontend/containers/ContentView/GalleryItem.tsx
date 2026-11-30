@@ -202,6 +202,7 @@ export const Thumbnail = observer(
     const thumbnailRef = useRef<HTMLImageElement>(null);
     const [loadError, setLoadError] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [videoReady, setVideoReady] = useState(false);
     const [src, setSrc] = useState(thumbnailPath);
     const handleImageError = useCallback(() => {
       if (fileIdRef.current === fileId) {
@@ -212,6 +213,7 @@ export const Thumbnail = observer(
       if (fileIdRef.current === fileId) {
         setLoading(false);
         if (videoRef.current) {
+          setVideoReady(true);
           videoRef.current.style.setProperty('display', 'block');
           thumbnailRef.current?.style.setProperty('display', 'none');
         }
@@ -264,7 +266,7 @@ export const Thumbnail = observer(
     // In scrub mode, seek to the horizontal mouse position without starting playback.
     useEffect(() => {
       const video = videoRef.current;
-      if (galleryVideoPlaybackMode !== 'scrub' || !hovered || !video || !Number.isFinite(video.duration)) {
+      if (galleryVideoPlaybackMode !== 'scrub' || !hovered || !videoReady || !video || !Number.isFinite(video.duration)) {
         return;
       }
       const targetTime = Math.max(0, Math.min(video.duration - 0.01, video.duration * scrubPosition));
@@ -276,7 +278,7 @@ export const Thumbnail = observer(
           // Seeking can briefly fail while a video is changing source or loading metadata.
         }
       }
-    }, [galleryVideoPlaybackMode, hovered, scrubPosition, src]);
+    }, [galleryVideoPlaybackMode, hovered, scrubPosition, src, videoReady]);
 
     const props = useMemo(() => {
       const props = {
