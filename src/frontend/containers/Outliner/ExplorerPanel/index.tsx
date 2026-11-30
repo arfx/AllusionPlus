@@ -439,7 +439,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
             tooltip="Limit path searches to the currently selected folder. Off keeps path searches global."
           />
           <ToolbarButton
-            icon={IconSet.FOLDER_CLOSE}
+            icon={IconSet.TARGET}
             text="Jump to selected folder"
             onClick={() => setRevealVersion((version) => version + 1)}
             disabled={!uiStore.explorerCurrentDirectory}
