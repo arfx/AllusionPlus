@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useState } from 'react';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 
 export type SidebarPanelId = 'locations' | 'explorer' | 'saved-searches' | 'tags';
 type PanelGroup = { id: string; title: string; panels: SidebarPanelId[]; activePanel: SidebarPanelId };
@@ -38,6 +38,7 @@ const normalizeLayout = (candidate: unknown): SidebarLayout => {
 };
 
 const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode> }) => {
+  const sidebarRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<SidebarLayout>(() => {
     try { const stored = localStorage.getItem(STORAGE_KEY); return stored ? normalizeLayout(JSON.parse(stored)) : DEFAULT_LAYOUT; }
     catch { return DEFAULT_LAYOUT; }
@@ -65,6 +66,26 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
     return { groups: groups.filter((group) => group.panels.length > 0) };
   });
 
+  const createGroup = () => setLayout((current) => ({ groups: [...current.groups, { id: 'group-' + Date.now(), title: '', panels: [], activePanel: 'locations' }] }));
+
+  const resizeGroup = (index: number, event: React.PointerEvent<HTMLDivElement>) => {
+    const container = sidebarRef.current;
+    if (!container || index >= layout.groups.length - 1) return;
+    event.preventDefault();
+    const startY = event.clientY;
+    const first = layout.groups[index].height ?? 100 / layout.groups.length;
+    const second = layout.groups[index + 1].height ?? 100 / layout.groups.length;
+    const total = container.getBoundingClientRect().height;
+    const onMove = (moveEvent: PointerEvent) => {
+      const delta = ((moveEvent.clientY - startY) / total) * 100;
+      const a = Math.max(15, Math.min(85, first + delta));
+      const b = Math.max(15, Math.min(85, second - delta));
+      setLayout((current) => ({ groups: current.groups.map((group, i) => i === index ? { ...group, height: a } : i === index + 1 ? { ...group, height: b } : group) }));
+    };
+    const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+  };
+
   const removeGroup = (groupId: string) => setLayout((current) => {
     if (current.groups.length <= 1) return current;
     const groups = current.groups.map((group) => ({ ...group, panels: [...group.panels] }));
@@ -89,10 +110,10 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
   });
 
   return (
-    <div className="dockable-sidebar">
+    <div className="dockable-sidebar" ref={sidebarRef}>
       <div className="dockable-sidebar-groups">
         {layout.groups.map((group) => (
-          <section className="dockable-panel-group" key={group.id}
+          <section className="dockable-panel-group" key={group.id} style={{ flex: group.height ? group.height + " 1 0" : "1 1 0" }}
             onDragOver={(event) => {
               if (event.dataTransfer.types.includes(PANEL_DRAG_TYPE) || event.dataTransfer.types.includes(GROUP_DRAG_TYPE)) event.preventDefault();
             }}
@@ -120,6 +141,7 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
                   }}
                   title="Click to open; drag to move or reorder">{PANEL_TITLES[panelId]}</button>
               ))}
+              <button type="button" className="dockable-panel-add" onClick={createGroup} title="Create a new panel group">+</button>
               {layout.groups.length > 1 && (
                 <button type="button" className="dockable-panel-group-remove" onClick={() => removeGroup(group.id)} title="Remove group; move its panels to the previous group">×</button>
               )}
@@ -134,6 +156,7 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
               {!group.panels.length && <div className="dockable-panel-empty">Drop a panel tab here</div>}
             </div>
           </section>
+          {index < layout.groups.length - 1 && <div className="dockable-panel-resize" onPointerDown={(event) => resizeGroup(index, event)} role="separator" aria-orientation="horizontal" />}
         ))}
       </div>
     </div>
