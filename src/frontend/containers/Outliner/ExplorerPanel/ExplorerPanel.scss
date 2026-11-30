@@ -1,10 +1,10 @@
-/* Keep the Explorer controls visible while the folder tree scrolls. */
-[data-controls="explorer-panel"] {
+/* Keep the complete Explorer title bar and its controls visible while the panel scrolls. */
+.explorer-panel-header {
   position: sticky;
   top: 0;
-  z-index: 2;
-  flex: 0 0 auto;
-  background: var(--background-color, var(--panel-background-color));
+  z-index: 5;
+  flex: 0 0 1.5rem;
+  background: var(--background-color);
 }
 
 .explorer-browser {
