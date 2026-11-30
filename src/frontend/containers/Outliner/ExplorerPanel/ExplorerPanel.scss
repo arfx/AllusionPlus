@@ -141,3 +141,28 @@
   width: 17px;
 }
 
+/* Keep the complete Explorer header visible inside the MultiSplit scroll viewport. */
+header.explorer-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex: 0 0 1.5rem;
+  min-height: 1.5rem;
+  background: var(--background-color);
+}
+
+/* The folder tree scrolls independently below the fixed header. */
+.section:has(> .resizable-collapse .explorer-browser) {
+  min-height: 0;
+}
+
+.section:has(> .resizable-collapse .explorer-browser) > .resizable-collapse {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.section:has(> .resizable-collapse .explorer-browser) > .resizable-collapse > .collapse {
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
