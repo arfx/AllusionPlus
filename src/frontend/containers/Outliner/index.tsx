@@ -7,18 +7,34 @@ import SavedSearchesPanel from './SavedSearchesPanel';
 import TagsPanel, { OutlinerActionBar } from './TagsPanel';
 import FileEditorsPanel from './FileEditorsPanel';
 import DockableSidebar from './DockableSidebar';
+import MultiSplit from 'widgets/MultiSplit';
 
 const Outliner = () => {
   const { uiStore } = useStore();
   return (
     <nav id="outliner" aria-expanded={uiStore.isOutlinerOpen}>
       <div id="outliner-content" className={uiStore.showTreeConnectorLines ? 'show-hierarchy-connector' : ''}>
-        <DockableSidebar panels={{
-          locations: <LocationsPanel />,
-          explorer: <ExplorerPanel />,
-          'saved-searches': <SavedSearchesPanel />,
-          tags: <TagsPanel />,
-        }} />
+        {uiStore.isDockableSidebarEnabled ? (
+          <DockableSidebar panels={{
+            locations: <LocationsPanel />,
+            explorer: <ExplorerPanel />,
+            'saved-searches': <SavedSearchesPanel />,
+            tags: <TagsPanel />,
+          }} />
+        ) : (
+          <MultiSplit
+            onUpdateExpansion={uiStore.setOutlinerExpansion}
+            expansion={Array.from(uiStore.outlinerExpansion)}
+            heights={Array.from(uiStore.outlinerHeights)}
+            setHeights={uiStore.setOutlinerHeights}
+          >
+            <LocationsPanel />
+            <ExplorerPanel />
+            <TagsPanel />
+            <FileEditorsPanel />
+            <SavedSearchesPanel />
+          </MultiSplit>
+        )}
         <FileEditorsPanel />
       </div>
       <OutlinerActionBar />

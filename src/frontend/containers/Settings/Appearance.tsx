@@ -66,6 +66,14 @@ export const Appearance = observer(() => {
         </Toggle>
       </div>
 
+      <h3>Sidebar Layout</h3>
+
+      <div className="vstack">
+        <Toggle checked={uiStore.isDockableSidebarEnabled} onChange={uiStore.setDockableSidebarEnabled}>
+          Use tabbed panel groups in the sidebar
+        </Toggle>
+      </div>
+
       <h3>Display</h3>
 
       <div className="vstack">

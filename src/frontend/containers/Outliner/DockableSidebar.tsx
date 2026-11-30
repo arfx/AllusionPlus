@@ -65,6 +65,18 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
     return { groups: groups.filter((group) => group.panels.length > 0) };
   });
 
+  const removeGroup = (groupId: string) => setLayout((current) => {
+    if (current.groups.length <= 1) return current;
+    const groups = current.groups.map((group) => ({ ...group, panels: [...group.panels] }));
+    const index = groups.findIndex((group) => group.id === groupId);
+    if (index < 0) return current;
+    const [removed] = groups.splice(index, 1);
+    const target = groups[Math.max(0, index - 1)];
+    target.panels.push(...removed.panels);
+    if (!target.panels.includes(target.activePanel)) target.activePanel = target.panels[0];
+    return { groups };
+  });
+
   const reorderGroup = (sourceId: string, targetId: string) => setLayout((current) => {
     if (sourceId === targetId) return current;
     const groups = [...current.groups];
@@ -78,11 +90,6 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
 
   return (
     <div className="dockable-sidebar">
-      <div className="dockable-sidebar-toolbar">
-        <span>Panel groups</span>
-        <button type="button" onClick={() => setLayout((current) => ({ groups: [...current.groups, { id: `group-${Date.now()}`, title: `Group ${current.groups.length + 1}`, panels: [], activePanel: 'locations' }] }))} title="Add panel group">+</button>
-        <button type="button" onClick={() => setLayout(DEFAULT_LAYOUT)} title="Restore default panel layout">↺</button>
-      </div>
       <div className="dockable-sidebar-groups">
         {layout.groups.map((group) => (
           <section className="dockable-panel-group" key={group.id}
@@ -113,6 +120,9 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
                   }}
                   title="Click to open; drag to move or reorder">{PANEL_TITLES[panelId]}</button>
               ))}
+              {layout.groups.length > 1 && (
+                <button type="button" className="dockable-panel-group-remove" onClick={() => removeGroup(group.id)} title="Remove group; move its panels to the previous group">×</button>
+              )}
             </div>
             <div className="dockable-panel-content">
               {group.panels.map((panelId) => (

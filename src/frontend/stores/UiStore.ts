@@ -174,6 +174,7 @@ type PersistentPreferenceFields =
   | 'upscaleMode'
   | 'galleryVideoPlaybackMode'
   | 'showTreeConnectorLines'
+  | 'isDockableSidebarEnabled'
   | 'hotkeyMap'
   | 'thumbnailTagOverlayMode'
   | 'inheritedTagsVisibilityMode'
@@ -262,6 +263,7 @@ class UiStore {
   @observable upscaleMode: UpscaleMode = 'smooth';
   @observable galleryVideoPlaybackMode: GalleryVideoPlaybackMode = 'hover';
   @observable showTreeConnectorLines: boolean = false;
+  @observable isDockableSidebarEnabled: boolean = true;
   @observable isRefreshing: boolean = false;
 
   /** Indicates the visibility of each toolbar button */
@@ -458,6 +460,10 @@ class UiStore {
       return;
     }
     this.galleryVideoPlaybackMode = mode;
+  }
+
+  @action.bound setDockableSidebarEnabled(enabled: boolean): void {
+    this.isDockableSidebarEnabled = enabled;
   }
 
   @action.bound toggleShowTreeConnectorLines(): void {
@@ -1893,6 +1899,7 @@ class UiStore {
           );
         }
         this.showTreeConnectorLines = Boolean(prefs.showTreeConnectorLines ?? false);
+        this.isDockableSidebarEnabled = Boolean(prefs.isDockableSidebarEnabled ?? true);
         this.isThumbnailFilenameOverlayEnabled = Boolean(prefs.isThumbnailFilenameOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.isThumbnailResolutionOverlayEnabled = Boolean(prefs.isThumbnailResolutionOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.areFileEditorsDocked = Boolean(prefs.areFileEditorsDocked ?? false);
@@ -1982,6 +1989,7 @@ class UiStore {
       upscaleMode: this.upscaleMode,
       galleryVideoPlaybackMode: this.galleryVideoPlaybackMode,
       showTreeConnectorLines: this.showTreeConnectorLines,
+      isDockableSidebarEnabled: this.isDockableSidebarEnabled,
       hotkeyMap: { ...this.hotkeyMap },
       isThumbnailFilenameOverlayEnabled: this.isThumbnailFilenameOverlayEnabled,
       thumbnailTagOverlayMode: this.thumbnailTagOverlayMode,
