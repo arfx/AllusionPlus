@@ -9,14 +9,12 @@ const generateThumbnailData = async (
   filePath: string,
   imageBitmap?: ImageBitmap,
 ): Promise<ArrayBuffer | null> => {
-  let inputBuffer = null;
-  let inputBlob = null;
-  let img = null;
-  let canvas = null;
-  let ctx2D = null;
-  let thumbBlob = null;
-  let buffer = null;
-  const decodeStartedAt = performance.now();
+  let inputBuffer: Buffer | null = null;
+  let inputBlob: Blob | null = null;
+  let img: ImageBitmap | null = null;
+  let canvas: OffscreenCanvas | null = null;
+  let thumbBlob: Blob | null = null;
+  const operationStartedAt = performance.now();
   recordPerfEvent('thumbnail', 'decodeStarted');
 
   try {
@@ -32,31 +30,25 @@ const generateThumbnailData = async (
       recordPerf('thumbnail.decode', performance.now() - decodeStartedAt);
     }
 
-    // Scale the image so that either width or height becomes `thumbnailMaxSize`
     let width = img.width;
     let height = img.height;
     const isLowRes = !(width > thumbnailMaxSize || height > thumbnailMaxSize);
     if (!isLowRes) {
       if (img.width >= img.height) {
         width = thumbnailMaxSize;
-        height = (thumbnailMaxSize * img.height) / img.width;
+        height = Math.max(1, Math.round((thumbnailMaxSize * img.height) / img.width));
       } else {
         height = thumbnailMaxSize;
-        width = (thumbnailMaxSize * img.width) / img.height;
+        width = Math.max(1, Math.round((thumbnailMaxSize * img.width) / img.height));
       }
     }
 
     canvas = new OffscreenCanvas(width, height);
-
-    ctx2D = canvas.getContext('2d');
+    const ctx2D = canvas.getContext('2d');
     if (!ctx2D) {
       console.warn('No canvas context 2D (should never happen)');
       return null;
     }
-
-    // Todo: Take into account rotation. Can be found with https://www.npmjs.com/package/node-exiftool
-
-    // TODO: Could maybe use https://www.electronjs.org/docs/api/native-image#imageresizeoptions
 
     ctx2D.imageSmoothingEnabled = !isLowRes;
     ctx2D.imageSmoothingQuality = !isLowRes ? 'high' : 'low';
@@ -66,10 +58,8 @@ const generateThumbnailData = async (
       type: `image/${thumbnailFormat}`,
       quality: isLowRes ? 1 : 0.75,
     });
-    // TODO: is canvas.toDataURL faster?
-    const reader = new FileReaderSync();
-    buffer = reader.readAsArrayBuffer(thumbBlob);
-    recordPerf('thumbnail.totalDecode', performance.now() - decodeStartedAt);
+    const buffer = await thumbBlob.arrayBuffer();
+    recordPerf('thumbnail.thumbnailBuild', performance.now() - operationStartedAt);
     recordPerfEvent('thumbnail', 'generated');
     return buffer;
   } catch (error) {
@@ -77,23 +67,17 @@ const generateThumbnailData = async (
     console.error('Error generating thumbnail data:', error);
     return null;
   } finally {
-    // Explicit Memory Deallocation
-    if (img) {
-      try {
-        img.close();
-      } catch (e) {
-        console.warn('Failed to close ImageBitmap:', e);
-      }
+    try {
+      img?.close();
+    } catch (error) {
+      console.warn('Failed to close ImageBitmap:', error);
     }
-
     inputBuffer = null;
     inputBlob = null;
     canvas = null;
-    ctx2D = null;
     thumbBlob = null;
   }
 };
-
 const generateAndStoreThumbnail = async (
   filePath: string,
   thumbnailFilePath: string,
