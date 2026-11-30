@@ -174,6 +174,7 @@ type PersistentPreferenceFields =
   | 'upscaleMode'
   | 'fitImagesToWindow'
   | 'upscaleSmallImages'
+  | 'isSlideViewAnimationEnabled'
   | 'galleryVideoPlaybackMode'
   | 'showTreeConnectorLines'
   | 'isDockableSidebarEnabled'
@@ -274,6 +275,7 @@ class UiStore {
   @observable upscaleMode: UpscaleMode = 'smooth';
   @observable fitImagesToWindow: boolean = true;
   @observable upscaleSmallImages: boolean = true;
+  @observable isSlideViewAnimationEnabled: boolean = true;
   @observable galleryVideoPlaybackMode: GalleryVideoPlaybackMode = 'hover';
   @observable showTreeConnectorLines: boolean = false;
   @observable isDockableSidebarEnabled: boolean = true;
@@ -463,6 +465,10 @@ class UiStore {
 
   @action.bound setUpscaleSmallImages(enabled: boolean): void {
     this.upscaleSmallImages = enabled;
+  }
+
+  @action.bound setSlideViewAnimationEnabled(enabled: boolean): void {
+    this.isSlideViewAnimationEnabled = enabled;
   }
 
   @action.bound setUpscaleMode(mode: UpscaleMode): void {
@@ -1939,6 +1945,7 @@ class UiStore {
         }
         this.setFitImagesToWindow(Boolean(prefs.fitImagesToWindow ?? true));
         this.setUpscaleSmallImages(Boolean(prefs.upscaleSmallImages ?? true));
+        this.setSlideViewAnimationEnabled(Boolean(prefs.isSlideViewAnimationEnabled ?? true));
         if (prefs.galleryVideoPlaybackMode) {
           this.setGalleryVideoPlaybackMode(prefs.galleryVideoPlaybackMode);
         }
@@ -2067,6 +2074,7 @@ class UiStore {
       upscaleMode: this.upscaleMode,
       fitImagesToWindow: this.fitImagesToWindow,
       upscaleSmallImages: this.upscaleSmallImages,
+      isSlideViewAnimationEnabled: this.isSlideViewAnimationEnabled,
       galleryVideoPlaybackMode: this.galleryVideoPlaybackMode,
       showTreeConnectorLines: this.showTreeConnectorLines,
       isDockableSidebarEnabled: this.isDockableSidebarEnabled,
