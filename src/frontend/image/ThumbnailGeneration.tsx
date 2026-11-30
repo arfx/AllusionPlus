@@ -40,7 +40,7 @@ type PendingRequest = {
   dispatchedWorker?: number;
   timedOut?: boolean;
   callbacks: Callback[];
-  timer: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setTimeout>;
   cancelVideo?: () => void;
 };
 
@@ -56,7 +56,7 @@ let schedulerInitialized = false;
 const finishRequest = (fileId: ID, success: boolean): void => {
   const request = pending.get(fileId);
   if (!request) return;
-  clearTimeout(request.timer);
+  if (request.timer !== undefined) clearTimeout(request.timer);
   pending.delete(fileId);
   if (!request.timedOut) {
     request.callbacks.forEach((callback) => callback(success));
@@ -156,7 +156,7 @@ export const generateThumbnailUsingWorker = action(
           current.timedOut = true;
           current.callbacks.forEach((callback) => callback(!timeoutReject));
           current.callbacks = [];
-          clearTimeout(current.timer);
+          if (current.timer !== undefined) clearTimeout(current.timer);
         }
       }, timeout);
 
