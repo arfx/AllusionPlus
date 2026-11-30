@@ -52,8 +52,6 @@ let workerListenerInstalled = false;
 const pending = new Map<ID, PendingRequest>();
 let nextSequence = 0;
 let schedulerInitialized = false;
-let workerListenerInstalled = false;
-let workerCreationError: Error | undefined;
 
 const finishRequest = (fileId: ID, success: boolean): void => {
   const request = pending.get(fileId);
