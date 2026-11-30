@@ -274,7 +274,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
         <MenuItem text="Add to Locations Library" icon={IconSet.PLUS} onClick={() => window.dispatchEvent(new CustomEvent(EXPLORER_ADD_LOCATION, { detail: { path: entry.path } }))} />
       </Menu>
     ));
-  }, [showContextMenu]);
+  }, [includeSubfolders, showContextMenu]);
 
   const chooseDirectory = useCallback(async () => {
     setIsChoosingDirectory(true);
