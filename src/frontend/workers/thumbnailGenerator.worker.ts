@@ -14,12 +14,14 @@ const generateThumbnailData = async (
   let img: ImageBitmap | null = null;
   let canvas: OffscreenCanvas | null = null;
   let thumbBlob: Blob | null = null;
+  let ownsImageBitmap = imageBitmap === undefined;
   const operationStartedAt = performance.now();
   recordPerfEvent('thumbnail', 'decodeStarted');
 
   try {
     if (imageBitmap !== undefined) {
       img = imageBitmap;
+      ownsImageBitmap = true;
     } else {
       const readStartedAt = performance.now();
       inputBuffer = await fse.readFile(filePath);
@@ -67,10 +69,12 @@ const generateThumbnailData = async (
     console.error('Error generating thumbnail data:', error);
     return null;
   } finally {
-    try {
-      img?.close();
-    } catch (error) {
-      console.warn('Failed to close ImageBitmap:', error);
+    if (ownsImageBitmap) {
+      try {
+        img?.close();
+      } catch (error) {
+        console.warn('Failed to close ImageBitmap:', error);
+      }
     }
     inputBuffer = null;
     inputBlob = null;
