@@ -203,6 +203,7 @@ export const useWorkerListener = () => {
     } catch (error) {
       workerCreationError = error instanceof Error ? error : new Error(String(error));
       console.error('Could not initialize thumbnail workers', workerCreationError);
+      pending.forEach((request, fileId) => finishRequest(fileId, false));
       return;
     }
     workers.forEach((worker, workerIndex) => {
