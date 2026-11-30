@@ -2,6 +2,7 @@ import fse from 'fs-extra';
 import { action } from 'mobx';
 import path from 'path';
 import { useEffect } from 'react';
+import { recordPerfEvent, setPerfGauge } from '../../../common/perf';
 
 import { thumbnailFormat } from 'common/config';
 import { ID } from '../../api/id';
@@ -59,6 +60,8 @@ const finishRequest = (fileId: ID, success: boolean): void => {
   clearTimeout(request.timer);
   pending.delete(fileId);
   if (!request.timedOut) request.callbacks.forEach((callback) => callback(success));
+  recordPerfEvent('thumbnail', success ? 'requestCompleted' : 'requestFailed');
+  setPerfGauge('thumbnail', 'pending', pending.size);
   dispatchRequests();
 };
 
@@ -77,6 +80,7 @@ const dispatchRequests = (): void => {
     next.dispatchedWorker = workerIndex;
     workerBusy[workerIndex] = true;
     workerCurrentFile[workerIndex] = next.msg.fileId;
+    recordPerfEvent('thumbnail', 'dispatched');
     workers[workerIndex].postMessage(next.msg);
   }
 };
@@ -101,6 +105,7 @@ export const generateThumbnailUsingWorker = action(
     priority: ThumbnailPriority = 'visible',
   ): Promise<void> => {
     if (pending.has(file.id)) {
+      recordPerfEvent('thumbnail', 'deduplicated');
       const existing = pending.get(file.id)!;
       if (priority === 'visible') {
         existing.priority = 'visible';
@@ -113,6 +118,7 @@ export const generateThumbnailUsingWorker = action(
     }
 
     if (pending.size >= MAX_PENDING_REQUESTS && priority !== 'visible') {
+      recordPerfEvent('thumbnail', 'prefetchDropped');
       return Promise.resolve();
     }
 
@@ -150,6 +156,8 @@ export const generateThumbnailUsingWorker = action(
         timer,
       };
       pending.set(file.id, request);
+      setPerfGauge('thumbnail', 'pending', pending.size);
+      recordPerfEvent('thumbnail', priority === 'visible' ? 'visibleQueued' : 'prefetchQueued');
 
       if (isFileExtensionVideo(file.extension)) {
         let videoCancelled = false;
