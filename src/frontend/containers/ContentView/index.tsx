@@ -90,6 +90,12 @@ const Content = observer(() => {
     }
   });
 
+  const handleThumbnailWheel = useAction((e: React.WheelEvent<HTMLDivElement>) => {
+    if (!(e.ctrlKey || e.metaKey) || uiStore.isSlideMode || e.deltaY === 0) return;
+    e.preventDefault();
+    uiStore.adjustThumbnailSize(e.deltaY < 0 ? 1 : -1);
+  });
+
   const handleKeyDown = useAction((e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       if (!uiStore.isSlideMode) {
@@ -110,6 +116,7 @@ const Content = observer(() => {
       }
       data-selected-file-dropping={isDroppingTagOnSelection}
       onContextMenu={handleContextMenu}
+      onWheel={handleThumbnailWheel}
       // Clear selection when clicking on the background, unless in slide mode: always needs an active image
       onClick={clearFileSelection}
       onKeyDown={handleKeyDown}

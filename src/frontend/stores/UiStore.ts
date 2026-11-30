@@ -415,6 +415,14 @@ class UiStore {
     this.thumbnailSize = size;
   }
 
+  @action.bound adjustThumbnailSize(direction: number): void {
+    const presets: Record<string, number> = { small: 168, medium: 248, large: 328 };
+    const currentSize = typeof this.thumbnailSize === 'number'
+      ? this.thumbnailSize
+      : presets[this.thumbnailSize] ?? presets.medium;
+    this.thumbnailSize = clamp(currentSize + Math.sign(direction) * 24, 96, 640);
+  }
+
   @action.bound setThumbnailRadius(size: number): void {
     this.thumbnailRadius = clamp(size, 0, 50);
   }
@@ -1636,6 +1644,18 @@ class UiStore {
       target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')
     ) {
       return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !this.isSlideMode) {
+      if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
+        this.adjustThumbnailSize(1);
+        e.preventDefault();
+        return;
+      }
+      if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
+        this.adjustThumbnailSize(-1);
+        e.preventDefault();
+        return;
+      }
     }
     const combo = getKeyCombo(e);
     const matches = (c: string): boolean => {
