@@ -87,6 +87,12 @@ export const Appearance = observer(() => {
           Show full screen
         </Toggle>
         <Zoom />
+        <Toggle checked={uiStore.fitImagesToWindow} onChange={uiStore.setFitImagesToWindow}>
+          Fit images to window
+        </Toggle>
+        <Toggle checked={uiStore.upscaleSmallImages} onChange={uiStore.setUpscaleSmallImages}>
+          Upscale small images
+        </Toggle>
         <RadioGroup
           orientation="horizontal"
           name="Scale images..."
