@@ -172,6 +172,8 @@ type PersistentPreferenceFields =
   | 'masonryItemPadding'
   | 'thumbnailShape'
   | 'upscaleMode'
+  | 'fitImagesToWindow'
+  | 'upscaleSmallImages'
   | 'galleryVideoPlaybackMode'
   | 'showTreeConnectorLines'
   | 'isDockableSidebarEnabled'
@@ -270,6 +272,8 @@ class UiStore {
   @observable masonryItemPadding: number = 8;
   @observable thumbnailShape: ThumbnailShape = 'square';
   @observable upscaleMode: UpscaleMode = 'smooth';
+  @observable fitImagesToWindow: boolean = true;
+  @observable upscaleSmallImages: boolean = true;
   @observable galleryVideoPlaybackMode: GalleryVideoPlaybackMode = 'hover';
   @observable showTreeConnectorLines: boolean = false;
   @observable isDockableSidebarEnabled: boolean = true;
@@ -451,6 +455,14 @@ class UiStore {
 
   @action.bound setUpscaleModePixelated(): void {
     this.setUpscaleMode('pixelated');
+  }
+
+  @action.bound setFitImagesToWindow(enabled: boolean): void {
+    this.fitImagesToWindow = enabled;
+  }
+
+  @action.bound setUpscaleSmallImages(enabled: boolean): void {
+    this.upscaleSmallImages = enabled;
   }
 
   @action.bound setUpscaleMode(mode: UpscaleMode): void {
@@ -1925,6 +1937,8 @@ class UiStore {
         if (prefs.upscaleMode) {
           this.setUpscaleMode(prefs.upscaleMode);
         }
+        this.setFitImagesToWindow(Boolean(prefs.fitImagesToWindow ?? true));
+        this.setUpscaleSmallImages(Boolean(prefs.upscaleSmallImages ?? true));
         if (prefs.galleryVideoPlaybackMode) {
           this.setGalleryVideoPlaybackMode(prefs.galleryVideoPlaybackMode);
         }
@@ -2051,6 +2065,8 @@ class UiStore {
       masonryItemPadding: this.masonryItemPadding,
       thumbnailShape: this.thumbnailShape,
       upscaleMode: this.upscaleMode,
+      fitImagesToWindow: this.fitImagesToWindow,
+      upscaleSmallImages: this.upscaleSmallImages,
       galleryVideoPlaybackMode: this.galleryVideoPlaybackMode,
       showTreeConnectorLines: this.showTreeConnectorLines,
       isDockableSidebarEnabled: this.isDockableSidebarEnabled,
