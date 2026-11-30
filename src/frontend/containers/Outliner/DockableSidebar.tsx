@@ -1,7 +1,7 @@
 import React, { ReactNode, useEffect, useRef, useState } from 'react';
 
 export type SidebarPanelId = 'locations' | 'explorer' | 'saved-searches' | 'tags';
-type PanelGroup = { id: string; title: string; panels: SidebarPanelId[]; activePanel: SidebarPanelId; height?: number };
+type PanelGroup = { id: string; title: string; panels: SidebarPanelId[]; activePanel: SidebarPanelId; height?: number; collapsed?: boolean };
 type SidebarLayout = { groups: PanelGroup[] };
 type DropTarget = { groupId: string; zone: 'center' | 'top' | 'bottom' };
 const STORAGE_KEY = 'allusion-dockable-sidebar-layout-v1';
@@ -23,7 +23,7 @@ const normalizeLayout = (candidate: unknown): SidebarLayout => {
         seen.add(id); return true;
       });
       return { id: group.id, title: '', panels, activePanel: panels.includes(group.activePanel) ? group.activePanel : panels[0],
-        height: typeof group.height === 'number' && Number.isFinite(group.height) ? Math.max(15, Math.min(85, group.height)) : undefined };
+        height: typeof group.height === 'number' && Number.isFinite(group.height) ? Math.max(15, Math.min(85, group.height)) : undefined, collapsed: group.collapsed === true };
     }).filter((group) => group.panels.length > 0);
   const missing = PANEL_IDS.filter((id) => !seen.has(id));
   if (!groups.length) return DEFAULT_LAYOUT;
@@ -65,20 +65,9 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
     return { groups: groups.filter((group) => group.panels.length > 0) };
   });
 
-  const createGroup = () => setLayout((current) => ({ groups: [...current.groups,
-    { id: 'group-' + Date.now(), title: '', panels: [], activePanel: 'locations', height: 30 }] }));
-
-  const removeGroup = (groupId: string) => setLayout((current) => {
-    if (current.groups.length <= 1) return current;
-    const groups = current.groups.map((group) => ({ ...group, panels: [...group.panels] }));
-    const index = groups.findIndex((group) => group.id === groupId);
-    if (index < 0) return current;
-    const [removed] = groups.splice(index, 1);
-    const target = groups[Math.max(0, index - 1)];
-    target.panels.push(...removed.panels);
-    if (!target.panels.includes(target.activePanel)) target.activePanel = target.panels[0];
-    return { groups };
-  });
+  const toggleGroup = (groupId: string) => setLayout((current) => ({
+    groups: current.groups.map((group) => group.id === groupId ? { ...group, collapsed: !group.collapsed } : group),
+  }));
 
   const dropPanel = (panelId: SidebarPanelId, target: DropTarget) => setLayout((current) => {
     const groups = current.groups.map((group) => ({ ...group, panels: [...group.panels] }));
@@ -140,7 +129,7 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
   return <div className="dockable-sidebar" ref={sidebarRef}>
     <div className="dockable-sidebar-groups">
       {layout.groups.map((group, index) => <React.Fragment key={group.id}>
-        <section className="dockable-panel-group" style={{ flex: (group.height ?? 1) + ' 1 0' }}
+        <section className={`dockable-panel-group ${group.collapsed ? "collapsed" : ""}`} style={{ flex: group.collapsed ? "0 0 auto" : (group.height ?? 1) + ' 1 0' }}
           onDragOver={(event) => handleGroupDragOver(event, group.id)}
           onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropTarget(null); }}
           onDrop={(event) => {
@@ -150,10 +139,10 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
             }
             setDropTarget(null);
           }}>
-          <div className="dockable-panel-tabs">
+          <div className="dockable-panel-tabs" onClick={() => toggleGroup(group.id)} title={group.collapsed ? "Gruppe ausklappen" : "Gruppe einklappen"} aria-expanded={!group.collapsed}>
             {group.panels.map((panelId, tabIndex) => <button type="button" key={panelId}
               className={`dockable-panel-tab ${group.activePanel === panelId ? 'active' : ''}`}
-              draggable onClick={() => selectPanel(group.id, panelId)}
+              draggable onClick={(event) => { event.stopPropagation(); if (group.collapsed) toggleGroup(group.id); selectPanel(group.id, panelId); }}
               onDragStart={(event) => { event.dataTransfer.setData(PANEL_DRAG_TYPE, panelId); event.dataTransfer.effectAllowed = 'move'; }}
               onDragEnd={() => setDropTarget(null)}
               onDragOver={(event) => { if (event.dataTransfer.types.includes(PANEL_DRAG_TYPE)) event.preventDefault(); }}
@@ -164,20 +153,16 @@ const DockableSidebar = ({ panels }: { panels: Record<SidebarPanelId, ReactNode>
                 }
                 setDropTarget(null);
               }} title="Click to open; drag to reorder or dock">{PANEL_TITLES[panelId]}</button>)}
-            <button type="button" className="dockable-panel-add" onClick={createGroup} title="Create a new panel group">+</button>
-            {layout.groups.length > 1 && <button type="button" className="dockable-panel-group-remove"
-              onClick={() => removeGroup(group.id)} title="Remove group; move its panels to the previous group">×</button>}
           </div>
-          <div className="dockable-panel-content">
+          {!group.collapsed && <div className="dockable-panel-content">
             {group.panels.map((panelId) => <div key={panelId} className="dockable-panel-view"
               style={{ display: group.activePanel === panelId ? 'flex' : 'none' }}>{panels[panelId]}</div>)}
-            {!group.panels.length && <div className="dockable-panel-empty">Panel hier ablegen</div>}
-          </div>
+          </div>}
           {dropTarget?.groupId === group.id && <div className={`dockable-drop-preview ${dropTarget.zone}`}>
             {dropTarget.zone === 'center' ? 'In diese Gruppe verschieben' : 'Neue Gruppe hier erstellen'}
           </div>}
         </section>
-        {index < layout.groups.length - 1 && <div className="dockable-panel-resize"
+        {index < layout.groups.length - 1 && !group.collapsed && !layout.groups[index + 1].collapsed && <div className="dockable-panel-resize"
           onPointerDown={(event) => resizeGroup(index, event)} role="separator" aria-orientation="horizontal" />}
       </React.Fragment>)}
     </div>
