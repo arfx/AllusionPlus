@@ -52,7 +52,7 @@ const FolderNode = ({
 
   useEffect(() => {
     if (isSelected) {
-      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
   }, [isSelected, revealVersion]);
 
