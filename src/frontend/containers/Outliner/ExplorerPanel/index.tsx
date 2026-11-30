@@ -410,6 +410,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
     <MultiSplitPane
       id="explorer"
       title="Explorer"
+      headerProps={{ className: 'explorer-panel-header' }}
       headerToolbar={
         <Toolbar controls="explorer-panel" isCompact>
           <ToolbarButton
