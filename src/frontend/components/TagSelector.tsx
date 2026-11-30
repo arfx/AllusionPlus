@@ -252,7 +252,14 @@ const TagSelector = observer((props: TagSelectorProps) => {
                 value={query}
                 aria-autocomplete="list"
                 onChange={handleChange}
-                onPaste={onPaste}
+                onPaste={(event) => {
+                  onPaste?.(event);
+                  if (event.defaultPrevented) {
+                    setQuery('');
+                    setDebQuery('');
+                    setIsOpen(false);
+                  }
+                }}
                 onKeyDown={handleKeyDown}
                 onKeyUp={handleKeyUp}
                 aria-controls={gridId}
