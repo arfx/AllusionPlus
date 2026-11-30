@@ -121,12 +121,14 @@ const Layout = ({ contentRect }: LayoutProps) => {
     let handle: number | undefined;
     if (isSlideMode) {
       setDelayedSlideMode(true);
-    } else {
+    } else if (uiStore.isSlideViewAnimationEnabled) {
       handle = window.setTimeout(() => setDelayedSlideMode(false), 300);
+    } else {
+      setDelayedSlideMode(false);
     }
 
     return () => window.clearTimeout(handle);
-  }, [isSlideMode]);
+  }, [isSlideMode, uiStore.isSlideViewAnimationEnabled]);
 
   useCommandHandler(handleFileSelect);
 
