@@ -113,7 +113,7 @@ const MultiSplit: React.FC<MultiSplitProps> = ({
                   typedChild.props.headerProps?.onDrop?.(event);
                   if (event.dataTransfer.types.includes('application/x-allusion-multisplit-panel')) {
                     event.preventDefault();
-                    reorder(event.dataTransfer.getData('application/x-allusion-multisplit-panel') || draggedId || '');
+                    reorder(id);
                   }
                   setDraggedId(null);
                 },
