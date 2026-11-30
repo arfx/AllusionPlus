@@ -98,6 +98,17 @@ export const Appearance = observer(() => {
         </RadioGroup>
       </div>
 
+      <h3>Search</h3>
+
+      <div className="vstack">
+        <Toggle
+          checked={uiStore.isSearchbarSuggestionsEnabled}
+          onChange={uiStore.toggleSearchbarSuggestions}
+        >
+          Show filter bar suggestions
+        </Toggle>
+      </div>
+
       <h3>Toolbar Buttons</h3>
 
       <div className="vstack">

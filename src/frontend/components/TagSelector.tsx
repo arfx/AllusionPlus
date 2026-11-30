@@ -36,6 +36,7 @@ export interface TagSelectorProps {
   onTagClick?: (item: ClientTag) => void;
   onClear: () => void;
   disabled?: boolean;
+  suggestionsEnabled?: boolean;
   extraIconButtons?: ReactElement;
   renderCreateOption?: (
     inputText: string,
@@ -63,6 +64,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
     ignoreOnBlur,
     onClear,
     disabled,
+    suggestionsEnabled = true,
     extraIconButtons,
     renderCreateOption,
     multiline,
@@ -216,7 +218,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
   return (
     <div
       role="combobox"
-      aria-expanded={isOpen}
+      aria-expanded={isOpen && suggestionsEnabled}
       aria-haspopup="grid"
       aria-owns={gridId}
       className={`tag-selector input multiautocomplete ${multiline ? 'multiline' : ''}`}
@@ -224,7 +226,7 @@ const TagSelector = observer((props: TagSelectorProps) => {
       onClick={handleBackgroundClick}
     >
       <Flyout
-        isOpen={isOpen}
+        isOpen={isOpen && suggestionsEnabled}
         cancel={() => setIsOpen(false)}
         placement={placement}
         fallbackPlacements={fallbackPlacements}

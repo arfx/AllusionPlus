@@ -173,6 +173,7 @@ const QuickSearchList = observer(() => {
       onClear={uiStore.clearSearchCriteriaTree}
       ignoreOnBlur={ingnoreOnBlur}
       renderCreateOption={renderCreateOption}
+      suggestionsEnabled={uiStore.isSearchbarSuggestionsEnabled}
       extraIconButtons={<SearchMatchButton disabled={selection.get().length < 2} />}
     />
   );

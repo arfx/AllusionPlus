@@ -183,6 +183,7 @@ type PersistentPreferenceFields =
   | 'isThumbnailFilenameOverlayEnabled'
   | 'isThumbnailResolutionOverlayEnabled'
   | 'isAnimatedThumbnailBadgeEnabled'
+  | 'isSearchbarSuggestionsEnabled'
   | 'outlinerWidth'
   | 'outlinerExpansion'
   | 'outlinerHeights'
@@ -246,6 +247,7 @@ class UiStore {
   @observable isThumbnailFilenameOverlayEnabled: boolean = false;
   @observable isThumbnailResolutionOverlayEnabled: boolean = false;
   @observable isAnimatedThumbnailBadgeEnabled: boolean = true;
+  @observable isSearchbarSuggestionsEnabled: boolean = true;
   /** Refresh locations and detect file changes at startup  */
   @observable isRefreshLocationsStartupEnabled: boolean = false;
   /** Whether to restore the last search query on start-up */
@@ -612,6 +614,10 @@ class UiStore {
 
   @action.bound toggleAnimatedThumbnailBadge(): void {
     this.isAnimatedThumbnailBadgeEnabled = !this.isAnimatedThumbnailBadgeEnabled;
+  }
+
+  @action.bound toggleSearchbarSuggestions(): void {
+    this.isSearchbarSuggestionsEnabled = !this.isSearchbarSuggestionsEnabled;
   }
 
   @action.bound setLargeThumbFullResThreshold(value: number): void {
@@ -1951,6 +1957,7 @@ class UiStore {
         this.isThumbnailFilenameOverlayEnabled = Boolean(prefs.isThumbnailFilenameOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.isThumbnailResolutionOverlayEnabled = Boolean(prefs.isThumbnailResolutionOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.isAnimatedThumbnailBadgeEnabled = Boolean(prefs.isAnimatedThumbnailBadgeEnabled ?? true);
+        this.isSearchbarSuggestionsEnabled = Boolean(prefs.isSearchbarSuggestionsEnabled ?? true);
         this.areFileEditorsDocked = Boolean(prefs.areFileEditorsDocked ?? false);
         this.isFileTagsEditorOpen = Boolean(prefs.isFileTagsEditorOpen ?? false);
         this.isClearTagSelectorsOnSelectEnabled = Boolean(prefs.isClearTagSelectorsOnSelectEnabled ?? false); // eslint-disable-line prettier/prettier
@@ -2047,6 +2054,7 @@ class UiStore {
       inheritedTagsVisibilityMode: this.inheritedTagsVisibilityMode,
       isThumbnailResolutionOverlayEnabled: this.isThumbnailResolutionOverlayEnabled,
       isAnimatedThumbnailBadgeEnabled: this.isAnimatedThumbnailBadgeEnabled,
+      isSearchbarSuggestionsEnabled: this.isSearchbarSuggestionsEnabled,
       outlinerExpansion: this.outlinerExpansion.slice(),
       outlinerHeights: this.outlinerHeights.slice(),
       explorerIncludeSubfolders: this.explorerIncludeSubfolders,
