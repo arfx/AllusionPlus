@@ -54,7 +54,7 @@ import { RowProps } from 'widgets/combobox/Grid';
 import ReactDOM from 'react-dom';
 
 const QuickSearchList = observer(() => {
-  const { uiStore, tagStore } = useStore();
+  const { uiStore, tagStore, locationStore } = useStore();
 
   const selection = useComputed(() => {
     const selectedItems: ClientTag[] = [];
@@ -93,7 +93,7 @@ const QuickSearchList = observer(() => {
     const openExplorerPath = async () => {
       const path = trimmedQuery;
       try {
-        await RendererMessenger.explorerReadDirectory(path);
+        await RendererMessenger.explorerReadDirectory(path, locationStore.enabledExtensions);
         resetTextBox();
         uiStore.removeSearchCriteriaByKey('absolutePath');
         uiStore.setExplorerCurrentDirectory(path);
