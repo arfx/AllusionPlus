@@ -113,6 +113,74 @@ const QuickSearchList = observer(() => {
     void navigateToExplorerPath(pastedPath);
   }, [navigateToExplorerPath]);
 
+  const submitQuickSearch = useCallback((rawQuery: string) => {
+    const query = rawQuery.trim();
+    if (!query) return;
+
+    const pathOnly = /^path:(.*)$/i.exec(query);
+    const searchTerm = pathOnly ? pathOnly[1].trim() : query;
+    if (!searchTerm) return;
+
+    // Replace the previous free-text search while preserving any manually
+    // selected tags and advanced criteria.
+    for (const child of [...uiStore.searchRootGroup.children]) {
+      if (child instanceof ClientSearchGroup && child.name.startsWith('Quick search: ')) {
+        uiStore.searchRootGroup.children.remove(child);
+        child.dispose();
+      }
+    }
+
+    const criteria = [
+      new ClientStringSearchCriteria(undefined, 'name', searchTerm, 'contains'),
+      new ClientStringSearchCriteria(undefined, 'absolutePath', searchTerm, 'contains'),
+      new ClientStringSearchCriteria(undefined, 'relativePath', searchTerm, 'contains'),
+    ];
+
+    if (!pathOnly) {
+      criteria.push(new ClientStringSearchCriteria(undefined, 'extension', searchTerm, 'contains'));
+
+      const normalizedQuery = searchTerm.toLocaleLowerCase();
+      for (const tag of tagStore.tagList) {
+        if (tag.isMatch(normalizeBase(searchTerm)) > 0) {
+          criteria.push(new ClientTagSearchCriteria(undefined, 'tags', tag.id));
+        }
+      }
+
+      for (const property of uiStore.rootStore?.extraPropertyStore?.extraPropertiesList ?? []) {
+        if (property.name.toLocaleLowerCase().includes(normalizedQuery)) {
+          criteria.push(new ClientExtraPropertySearchCriteria(
+            undefined, 'extraProperties', [property.id, 0], 'existsInFile',
+          ));
+        } else if (property.type === ExtraPropertyType.text) {
+          criteria.push(new ClientExtraPropertySearchCriteria(
+            undefined, 'extraProperties', [property.id, searchTerm], 'contains',
+          ));
+        } else if (/^[-+]?\\d+(?:\\.\\d+)?$/.test(searchTerm)) {
+          criteria.push(new ClientExtraPropertySearchCriteria(
+            undefined, 'extraProperties', [property.id, Number(searchTerm)], 'equals',
+          ));
+        }
+      }
+
+      if (/^\\d+(?:\\.\\d+)?$/.test(searchTerm)) {
+        const numericValue = Number(searchTerm);
+        criteria.push(
+          new ClientNumberSearchCriteria(undefined, 'width', numericValue, 'equals'),
+          new ClientNumberSearchCriteria(undefined, 'height', numericValue, 'equals'),
+          new ClientNumberSearchCriteria(undefined, 'size', numericValue, 'equals'),
+        );
+      }
+    }
+
+    const searchGroup = new ClientSearchGroup(
+      generateId(),
+      `Quick search: ${searchTerm}`,
+      'or',
+      criteria.map((criterion) => criterion.serialize(undefined)),
+    );
+    uiStore.addSearchCriterias(searchGroup);
+  }, [tagStore, uiStore]);
+
   const renderCreateOption = useRef((query: string, resetTextBox: () => void) => {
     const trimmedQuery = query.trim();
     const pathSearchMatch = /^path:(.*)$/i.exec(trimmedQuery);
@@ -212,6 +280,7 @@ const QuickSearchList = observer(() => {
       ignoreOnBlur={ingnoreOnBlur}
       renderCreateOption={renderCreateOption}
       suggestionsEnabled={uiStore.isSearchbarSuggestionsEnabled}
+      onSubmitQuery={submitQuickSearch}
       onPaste={handlePathPaste}
       extraIconButtons={<SearchMatchButton disabled={selection.get().length < 2} />}
     />
