@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SysPath from 'path';
 
 import { IconSet } from 'widgets/icons';
@@ -113,8 +113,8 @@ const FolderNode = ({
 
 const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
   const { uiStore, fileStore, explorerBookmarkStore, locationStore } = useStore();
-  const enabledExtensions = locationStore.enabledExtensions;
-  const enabledExtensionsKey = enabledExtensions.join('|');
+  const enabledExtensionsKey = locationStore.enabledExtensions.join('|');
+  const enabledExtensions = useMemo(() => enabledExtensionsKey.split('|').filter(Boolean), [enabledExtensionsKey]);
   const showContextMenu = useContextMenu();
   const [directories, setDirectories] = useState<Record<string, DirectoryState>>({});
   const directoryCache = useRef(new Map<string, ExplorerDirectoryEntry[]>());
