@@ -57,3 +57,34 @@
     }
   }
 }
+
+/* Explorer panels keep their header outside the scrolling content area.
+   The folder tree provides its own scroll viewport. */
+.multi-split:has(.explorer-browser) {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.multi-split:has(.explorer-browser) > .section:has(.explorer-browser) {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.multi-split:has(.explorer-browser) > .section:has(.explorer-browser) > header.explorer-panel-header {
+  flex: 0 0 1.5rem;
+  position: relative;
+  z-index: 2;
+}
+
+.multi-split:has(.explorer-browser) > .section:has(.explorer-browser) > .resizable-collapse {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.multi-split:has(.explorer-browser) > .section:has(.explorer-browser) > .resizable-collapse > .collapse {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
