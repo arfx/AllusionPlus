@@ -26,7 +26,11 @@ const SlideMode = observer(({ contentRect }: { contentRect: ContentRect }) => {
   return (
     <Split
       id="slide-mode"
-      className={uiStore.isSlideMode ? 'fade-in' : 'fade-out'}
+      className={
+        uiStore.isSlideViewAnimationEnabled
+          ? uiStore.isSlideMode ? 'fade-in' : 'fade-out'
+          : undefined
+      }
       primary={<Inspector />}
       secondary={<SlideView width={contentWidth} height={contentHeight} />}
       axis="vertical"
@@ -189,8 +193,8 @@ const SlideView = observer(({ width, height }: SlideViewProps) => {
           thumbnailSrc={file.thumbnailPath}
           width={width}
           height={height}
-          transitionStart={transitionStart}
-          transitionEnd={uiStore.isSlideMode ? undefined : transitionStart}
+          transitionStart={uiStore.isSlideViewAnimationEnabled ? transitionStart : undefined}
+          transitionEnd={uiStore.isSlideViewAnimationEnabled && !uiStore.isSlideMode ? transitionStart : undefined}
           onClose={uiStore.disableSlideMode}
           upscaleMode={uiStore.upscaleMode}
           fitImagesToWindow={uiStore.fitImagesToWindow}
