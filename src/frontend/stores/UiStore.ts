@@ -95,6 +95,15 @@ export interface IHotkeyMap {
 
   toggleIncludeSubtagsOnTagSelectorSuggestionMatches: string;
 
+  // Explorer actions
+  toggleExplorerIncludeSubfolders: string;
+  revealExplorerCurrentFolder: string;
+  toggleExplorerSearchInCurrentFolder: string;
+  bookmarkExplorerCurrentFolder: string;
+
+  // Slide View actions
+  toggleFitImageToWindow: string;
+
   // Other
   openPreviewWindow: string;
   openExternal: string;
@@ -126,6 +135,11 @@ export const defaultHotkeyMap: IHotkeyMap = {
   advancedSearch: 'mod + shift + f',
   refreshSearch: 'r',
   refreshLocationsAndDetectFileChanges: 'l',
+  toggleExplorerIncludeSubfolders: 'ctrl + shift + r',
+  revealExplorerCurrentFolder: 'ctrl + shift + e',
+  toggleFitImageToWindow: 'ctrl + alt + f',
+  toggleExplorerSearchInCurrentFolder: 'ctrl + alt + e',
+  bookmarkExplorerCurrentFolder: 'ctrl + shift + b',
   openPreviewWindow: 'space',
   openExternal: 'mod + enter',
   copyFiles: 'mod + c',
@@ -1713,6 +1727,16 @@ class UiStore {
       this.refresh();
     } else if (matches(hotkeyMap.refreshLocationsAndDetectFileChanges)) {
       this.refreshLocations();
+    } else if (this.isOutlinerOpen && matches(hotkeyMap.toggleExplorerIncludeSubfolders)) {
+      window.dispatchEvent(new CustomEvent('allusion:explorer-toggle-recursive'));
+    } else if (this.isOutlinerOpen && matches(hotkeyMap.revealExplorerCurrentFolder)) {
+      window.dispatchEvent(new CustomEvent('allusion:explorer-reveal-current-folder'));
+    } else if (this.isOutlinerOpen && matches(hotkeyMap.toggleExplorerSearchInCurrentFolder)) {
+      this.setExplorerSearchInSelectedFolder(!this.explorerSearchInSelectedFolder);
+    } else if (this.isOutlinerOpen && matches(hotkeyMap.bookmarkExplorerCurrentFolder)) {
+      window.dispatchEvent(new CustomEvent('allusion:explorer-bookmark-current-folder'));
+    } else if (this.isSlideMode && matches(hotkeyMap.toggleFitImageToWindow)) {
+      this.setFitImagesToWindow(!this.fitImagesToWindow);
     } else if (matches(hotkeyMap.toggleSettings)) {
       this.toggleSettings();
     } else if (matches(hotkeyMap.toggleHelpCenter)) {
