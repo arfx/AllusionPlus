@@ -295,9 +295,9 @@ export const Thumbnail = observer(
         return;
       }
       const targetTime = Math.max(0, Math.min(video.duration - 0.01, video.duration * scrubPosition));
+      video.pause();
       if (Math.abs(video.currentTime - targetTime) > 0.04) {
         try {
-          video.pause();
           video.currentTime = targetTime;
         } catch (error) {
           // Seeking can briefly fail while a video is changing source or loading metadata.
