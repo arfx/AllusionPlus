@@ -24,27 +24,8 @@ export interface IThumbnailMessageResponse {
 
 // TODO: Look into NativeImage operators: https://www.electronjs.org/docs/api/native-image#imageresizeoptions
 
-// A small fixed pool prevents thumbnail work from overwhelming Electron/Chromium.
-// Requests are deduplicated by file ID and prioritized when visible cells are known.
-const NUM_THUMBNAIL_WORKERS = 4;
-const MAX_PENDING_REQUESTS = 2048;
-const REQUEST_TIMEOUT_MS = 30000;
-
-type ThumbnailPriority = 'visible' | 'prefetch';
-type PendingRequest = {
-  msg: IThumbnailMessage;
-  priority: ThumbnailPriority;
-  sequence: number;
-  dispatched: boolean;
-  waitingForVideo: boolean;
-  dispatchedWorker?: number;
-  timedOut?: boolean;
-  callbacks: Callback[];
-  timer: ReturnType<typeof setTimeout>;
-  cancelVideo?: () => void;
-};
-type Callback = (success: boolean) => void;
-
+// Centralized bounded thumbnail scheduler. The main thread owns queueing,
+// while each worker performs exactly one decode at a time.
 const NUM_THUMBNAIL_WORKERS = 4;
 const MAX_PENDING_REQUESTS = 2048;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -69,7 +50,7 @@ const workerBusy: boolean[] = [];
 const workerCurrentFile: (ID | undefined)[] = [];
 let workerCreationError: Error | undefined;
 let workerListenerInstalled = false;
-let schedulerInitialized = false;
+const pending = new Map<ID, PendingRequest>();
 let nextSequence = 0;
 let schedulerInitialized = false;
 
