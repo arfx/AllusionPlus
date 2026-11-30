@@ -28,6 +28,7 @@ type FolderNodeProps = {
   entry: ExplorerDirectoryEntry;
   level: number;
   selectedPath: string;
+  revealVersion: number;
   expandedPaths: Set<string>;
   directories: Record<string, DirectoryState>;
   onSelect: (path: string) => void;
@@ -39,12 +40,22 @@ const FolderNode = ({
   entry,
   level,
   selectedPath,
+  revealVersion,
   expandedPaths,
   directories,
   onSelect,
   onToggle,
   onContextMenu,
 }: FolderNodeProps) => {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const isSelected = selectedPath === entry.path;
+
+  useEffect(() => {
+    if (isSelected) {
+      rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [isSelected, revealVersion]);
+
   const isExpanded = expandedPaths.has(entry.path);
   const directory = directories[entry.path];
   const children = directory?.entries.filter((item) => item.isDirectory) ?? [];
@@ -53,7 +64,8 @@ const FolderNode = ({
   return (
     <div className="explorer-folder-node">
       <div
-        className={`explorer-folder-row ${selectedPath === entry.path ? 'selected' : ''}`}
+        ref={rowRef}
+        className={`explorer-folder-row ${isSelected ? 'selected' : ''}`}
         style={{ paddingLeft: level * 14 }}
         onContextMenu={(event) => onContextMenu(event, entry)}
         draggable={entry.path !== EXPLORER_COMPUTER_ROOT}
@@ -98,6 +110,7 @@ const FolderNode = ({
               entry={child}
               level={level + 1}
               selectedPath={selectedPath}
+              revealVersion={revealVersion}
               expandedPaths={expandedPaths}
               directories={directories}
               onSelect={onSelect}
@@ -437,6 +450,7 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
                 entry={root}
                 level={0}
                 selectedPath={uiStore.explorerCurrentDirectory}
+                revealVersion={revealVersion}
                 expandedPaths={expandedPaths}
                 directories={directories}
                 onSelect={selectDirectory}
