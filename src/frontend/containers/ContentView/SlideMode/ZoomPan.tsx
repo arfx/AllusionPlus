@@ -41,6 +41,8 @@ export interface ZoomPanProps {
   containerDimension: Dimension;
   onClose?: () => void;
   upscaleMode: UpscaleMode;
+  fitImagesToWindow: boolean;
+  upscaleSmallImages: boolean;
 
   transitionStart?: Transform;
   transitionEnd?: Transform;
@@ -206,7 +208,7 @@ export default class ZoomPan extends React.Component<ZoomPanProps, ZoomPanState>
         this.startAnimation(resetTransform(props, this.setState));
         break;
       case 'zoomOrReset':
-        const initialScale = getAutofitScale(props.containerDimension, props.imageDimension);
+        const initialScale = getFitScale(props);
         // If current scale is same as initial scale, zoom in, otherwise reset to initial zoom
         if (Math.abs(this.state.scale - initialScale) < 0.01) {
           this.zoomIn(position);
@@ -262,6 +264,8 @@ export default class ZoomPan extends React.Component<ZoomPanProps, ZoomPanState>
         } else {
           return getCorrectedTransform(props, transform, 0.5) ?? transform;
         }
+      } else if (props.fitImagesToWindow) {
+        return getTransform(props);
       } else {
         // Keep image centered when container dimensions change (e.g. closing a side bar)
         const top = state.top - (oldContainer[1] - containerDimension[1]) / 2;
@@ -312,7 +316,15 @@ export default class ZoomPan extends React.Component<ZoomPanProps, ZoomPanState>
   }
 
   componentDidUpdate(prevProps: Readonly<ZoomPanProps>) {
-    this.updateTransform(prevProps.containerDimension, prevProps.imageDimension);
+    if (
+      prevProps.fitImagesToWindow !== this.props.fitImagesToWindow ||
+      prevProps.upscaleSmallImages !== this.props.upscaleSmallImages
+    ) {
+      this.stopAnimation();
+      this.setState(getTransform(this.props));
+    } else {
+      this.updateTransform(prevProps.containerDimension, prevProps.imageDimension);
+    }
     // Trigger ending transition when transitionEnd prop is passed
     this.animateTransitionEnd(prevProps.transitionEnd);
   }
@@ -344,7 +356,7 @@ function getTransform(props: Readonly<ZoomPanProps>): Transform {
   const { position, initialScale, minScale, maxScale, imageDimension, containerDimension } = props;
 
   const scale = clamp(
-    initialScale === 'auto' ? getAutofitScale(containerDimension, imageDimension) : initialScale,
+    initialScale === 'auto' ? getFitScale(props) : initialScale,
     minScale,
     maxScale,
   );
@@ -477,6 +489,13 @@ function animateTransform(transform: Transform, speed: number, setState: Updater
 }
 
 //// COMPUTED STATE
+
+function getFitScale(props: Readonly<ZoomPanProps>): number {
+  const scale = props.fitImagesToWindow
+    ? getAutofitScale(props.containerDimension, props.imageDimension)
+    : 1;
+  return props.upscaleSmallImages ? scale : Math.min(1, scale);
+}
 
 export const CONTAINER_DEFAULT_STYLE = {
   width: '100%',
