@@ -47,6 +47,8 @@ type PendingRequest = {
 const workers: Worker[] = [];
 const workerBusy: boolean[] = [];
 const workerCurrentFile: (ID | undefined)[] = [];
+let workerCreationError: Error | undefined;
+let workerListenerInstalled = false;
 const pending = new Map<ID, PendingRequest>();
 let nextSequence = 0;
 let schedulerInitialized = false;
