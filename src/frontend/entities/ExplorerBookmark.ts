@@ -31,4 +31,29 @@ export const saveExplorerBookmarks = (bookmarks: ExplorerBookmark[]): void => {
   window.dispatchEvent(new Event(EXPLORER_BOOKMARKS_CHANGED));
 };
 
+/** Add a folder bookmark, updating an existing entry for the same path instead of duplicating it. */
+export const upsertExplorerBookmark = (bookmark: ExplorerBookmark): ExplorerBookmark => {
+  const normalizedPath = bookmark.path.trim().replace(/[\\/]+$/, '').toLocaleLowerCase();
+  if (!normalizedPath) {
+    throw new Error('Cannot save an empty Explorer folder path.');
+  }
+
+  const bookmarks = getExplorerBookmarks();
+  const existingIndex = bookmarks.findIndex(
+    (item) => item.path.trim().replace(/[\\/]+$/, '').toLocaleLowerCase() === normalizedPath,
+  );
+  const savedBookmark = existingIndex >= 0
+    ? { ...bookmarks[existingIndex], includeSubfolders: bookmark.includeSubfolders }
+    : { ...bookmark, path: bookmark.path.trim() };
+
+  if (existingIndex >= 0) {
+    bookmarks.splice(existingIndex, 1, savedBookmark);
+  } else {
+    bookmarks.push(savedBookmark);
+  }
+
+  saveExplorerBookmarks(bookmarks);
+  return savedBookmark;
+};
+
 export const EXPLORER_REVEAL_FOLDER = 'allusion-explorer-reveal-folder';

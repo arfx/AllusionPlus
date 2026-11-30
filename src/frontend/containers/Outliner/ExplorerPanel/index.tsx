@@ -9,7 +9,7 @@ import MultiSplitPane, { MultiSplitPaneProps } from 'widgets/MultiSplit/MultiSpl
 import { useStore } from '../../../contexts/StoreContext';
 import { ExplorerDirectoryEntry, EXPLORER_COMPUTER_ROOT, ExplorerScanChunk } from '../../../../ipc/messages';
 import { RendererMessenger } from '../../../../ipc/renderer';
-import { EXPLORER_REVEAL_FOLDER, getExplorerBookmarks, saveExplorerBookmarks } from '../../../entities/ExplorerBookmark';
+import { EXPLORER_REVEAL_FOLDER, upsertExplorerBookmark } from '../../../entities/ExplorerBookmark';
 import { generateId } from '../../../../api/id';
 import { startExplorerFolderTiming, startExplorerVisibleTileTiming } from '../../../performance/ExplorerPerf';
 import './ExplorerPanel.scss';
@@ -131,20 +131,16 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
     const path = uiStore.explorerCurrentDirectory;
     if (!path || path === EXPLORER_COMPUTER_ROOT) return;
     const folderName = path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
-    const bookmarks = getExplorerBookmarks();
-    if (bookmarks.some((bookmark) =>
-      bookmark.path.toLocaleLowerCase() === path.toLocaleLowerCase() &&
-      bookmark.includeSubfolders === includeSubfolders
-    )) return;
-    saveExplorerBookmarks([
-      ...bookmarks,
-      {
+    try {
+      upsertExplorerBookmark({
         id: generateId(),
         name: folderName,
         path,
         includeSubfolders,
-      },
-    ]);
+      });
+    } catch (error) {
+      console.error('Could not save Explorer folder bookmark', path, error);
+    }
   }, [includeSubfolders, uiStore]);
 
   const readDirectory = useCallback(async (absolutePath: string, forceRefresh = false): Promise<ExplorerDirectoryEntry[]> => {
@@ -258,6 +254,23 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
     event.stopPropagation();
     showContextMenu(event.clientX, event.clientY, (
       <Menu>
+        <MenuItem
+          text="Save to Saved Searches"
+          icon={IconSet.FOLDER_CLOSE}
+          onClick={() => {
+            const folderName = entry.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || entry.path;
+            try {
+              upsertExplorerBookmark({
+                id: generateId(),
+                name: folderName,
+                path: entry.path,
+                includeSubfolders,
+              });
+            } catch (error) {
+              console.error('Could not save Explorer folder bookmark', entry.path, error);
+            }
+          }}
+        />
         <MenuItem text="Add to Locations Library" icon={IconSet.PLUS} onClick={() => window.dispatchEvent(new CustomEvent(EXPLORER_ADD_LOCATION, { detail: { path: entry.path } }))} />
       </Menu>
     ));
