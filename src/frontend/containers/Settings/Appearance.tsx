@@ -222,6 +222,7 @@ export const Appearance = observer(() => {
         >
           <Radio value="auto">Auto</Radio>
           <Radio value="hover">Hover</Radio>
+          <Radio value="scrub">Scrub</Radio>
           <Radio value="disabled">Disabled</Radio>
         </RadioGroup>
       </div>

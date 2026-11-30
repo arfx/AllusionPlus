@@ -46,7 +46,7 @@ export type InheritedTagsVisibilityModeType = (typeof InheritedTagsVisibilityMod
 const UpscaleModes = ['smooth', 'pixelated'] as const;
 export type UpscaleMode = (typeof UpscaleModes)[number];
 
-const GalleryVideoPlaybackModes = ['auto', 'hover', 'disabled'] as const;
+const GalleryVideoPlaybackModes = ['auto', 'hover', 'scrub', 'disabled'] as const;
 export type GalleryVideoPlaybackMode = (typeof GalleryVideoPlaybackModes)[number];
 
 const Themes = ['light', 'dark'] as const;
@@ -452,6 +452,10 @@ class UiStore {
 
   @action.bound setGalleryVideoPlaybackModeHover(): void {
     this.setGalleryVideoPlaybackMode('hover');
+  }
+
+  @action.bound setGalleryVideoPlaybackModeScrub(): void {
+    this.setGalleryVideoPlaybackMode('scrub');
   }
 
   @action.bound setGalleryVideoPlaybackModeDisabled(): void {

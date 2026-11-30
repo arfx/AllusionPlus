@@ -22,6 +22,7 @@ interface ItemProps {
   // Will use the original image instead of the thumbnail
   forceNoThumbnail?: boolean;
   hovered?: boolean;
+  scrubPosition?: number;
   galleryVideoPlaybackMode?: GalleryVideoPlaybackMode;
 }
 
@@ -39,6 +40,7 @@ export const MasonryCell = observer(
   }: MasonryItemProps) => {
     const { uiStore, fileStore } = useStore();
     const [isHovered, setIsHovered] = useState(false);
+    const [scrubPosition, setScrubPosition] = useState(0);
     const style = { height, width, transform: `translate(${left}px,${top}px)` };
     const eventManager = useMemo(() => new CommandDispatcher(file), [file]);
 
@@ -47,7 +49,17 @@ export const MasonryCell = observer(
     }, []);
     const handleMouseLeave = useCallback((): void => {
       setIsHovered(false);
+      setScrubPosition(0);
     }, []);
+    const handleMouseMove = useCallback((event: React.MouseEvent<HTMLDivElement>): void => {
+      if (uiStore.galleryVideoPlaybackMode !== 'scrub' || !isFileExtensionVideo(file.extension)) {
+        return;
+      }
+      const bounds = event.currentTarget.getBoundingClientRect();
+      if (bounds.width > 0) {
+        setScrubPosition(Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)));
+      }
+    }, [file.extension, uiStore.galleryVideoPlaybackMode]);
 
     const cellContent = () => (
       <div data-masonrycell aria-selected={uiStore.fileSelection.has(file)} style={style}>
@@ -69,23 +81,25 @@ export const MasonryCell = observer(
           onDrop={eventManager.drop}
           onDragEnd={eventManager.dragEnd}
           onMouseEnter={
-            uiStore.galleryVideoPlaybackMode === 'hover' &&
-            (isFileExtensionVideo(file.extension) || file.extension === 'gif')
+            (uiStore.galleryVideoPlaybackMode === 'hover' || uiStore.galleryVideoPlaybackMode === 'scrub') &&
+            (isFileExtensionVideo(file.extension) || (uiStore.galleryVideoPlaybackMode === 'hover' && file.extension === 'gif'))
               ? handleMouseEnter
               : (): void => {}
           }
           onMouseLeave={
-            uiStore.galleryVideoPlaybackMode === 'hover' &&
-            (isFileExtensionVideo(file.extension) || file.extension === 'gif')
+            (uiStore.galleryVideoPlaybackMode === 'hover' || uiStore.galleryVideoPlaybackMode === 'scrub') &&
+            (isFileExtensionVideo(file.extension) || (uiStore.galleryVideoPlaybackMode === 'hover' && file.extension === 'gif'))
               ? handleMouseLeave
               : (): void => {}
           }
+          onMouseMove={uiStore.galleryVideoPlaybackMode === 'scrub' && isFileExtensionVideo(file.extension) ? handleMouseMove : undefined}
         >
           <Thumbnail
             mounted={mounted}
             file={file}
             forceNoThumbnail={forceNoThumbnail}
             hovered={isHovered}
+            scrubPosition={scrubPosition}
             galleryVideoPlaybackMode={uiStore.galleryVideoPlaybackMode}
           />
           {file.hasCustomThumbnail && (
@@ -141,7 +155,7 @@ export const MasonryCell = observer(
 // TODO: When a filename contains https://x/y/z.abc?323 etc., it can't be found
 // e.g. %2F should be %252F on filesystems. Something to do with decodeURI, but seems like only on the filename - not the whole path
 export const Thumbnail = observer(
-  ({ file, mounted, forceNoThumbnail, hovered, galleryVideoPlaybackMode }: ItemProps) => {
+  ({ file, mounted, forceNoThumbnail, hovered, scrubPosition = 0, galleryVideoPlaybackMode }: ItemProps) => {
     const { uiStore, imageLoader } = useStore();
     const { thumbnailPath, isBroken } = file;
     const [isPlaying, setIsPlaying] = useState<boolean | undefined>(undefined);
@@ -244,7 +258,25 @@ export const Thumbnail = observer(
 
     const is_lowres = !(file.width > thumbnailMaxSize || file.height > thumbnailMaxSize);
     const is_pixelated = is_lowres && uiStore.upscaleMode === 'pixelated';
-    const autoPlay = (galleryVideoPlaybackMode === 'auto' || hovered) ?? false;
+    const autoPlay = galleryVideoPlaybackMode === 'auto' ||
+      (galleryVideoPlaybackMode === 'hover' && Boolean(hovered));
+
+    // In scrub mode, seek to the horizontal mouse position without starting playback.
+    useEffect(() => {
+      const video = videoRef.current;
+      if (galleryVideoPlaybackMode !== 'scrub' || !hovered || !video || !Number.isFinite(video.duration)) {
+        return;
+      }
+      const targetTime = Math.max(0, Math.min(video.duration - 0.01, video.duration * scrubPosition));
+      if (Math.abs(video.currentTime - targetTime) > 0.04) {
+        try {
+          video.currentTime = targetTime;
+          video.pause();
+        } catch (error) {
+          // Seeking can briefly fail while a video is changing source or loading metadata.
+        }
+      }
+    }, [galleryVideoPlaybackMode, hovered, scrubPosition, src]);
 
     const props = useMemo(() => {
       const props = {
