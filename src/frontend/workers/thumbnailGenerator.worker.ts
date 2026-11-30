@@ -67,10 +67,12 @@ const generateThumbnailData = async (
     console.error('Error generating thumbnail data:', error);
     return null;
   } finally {
-    try {
-      img?.close();
-    } catch (error) {
-      console.warn('Failed to close ImageBitmap:', error);
+    if (imageBitmap === undefined) {
+      try {
+        img?.close();
+      } catch (error) {
+        console.warn('Failed to close ImageBitmap:', error);
+      }
     }
     inputBuffer = null;
     inputBlob = null;
