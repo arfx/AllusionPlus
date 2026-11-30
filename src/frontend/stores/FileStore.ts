@@ -1353,7 +1353,6 @@ class FileStore {
             const thumbnailPath = getThumbnailPath(
               absolutePath,
               this.rootStore.uiStore.thumbnailDirectory,
-              `${thumbnailFormat}-v2`,
             );
             file.setThumbnailPath(thumbnailPath);
             return file;
