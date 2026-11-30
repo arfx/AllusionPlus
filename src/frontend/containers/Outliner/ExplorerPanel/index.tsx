@@ -172,6 +172,27 @@ const ExplorerPanel = observer((props: Partial<MultiSplitPaneProps>) => {
     }
   }, [explorerBookmarkStore, includeSubfolders, uiStore]);
 
+  useEffect(() => {
+    const toggleRecursive = () => {
+      setIncludeSubfolders((current) => {
+        const next = !current;
+        uiStore.setExplorerIncludeSubfolders(next);
+        return next;
+      });
+    };
+    const revealCurrentFolder = () => setRevealVersion((version) => version + 1);
+    const bookmarkCurrent = () => bookmarkCurrentFolder();
+
+    window.addEventListener('allusion:explorer-toggle-recursive', toggleRecursive);
+    window.addEventListener('allusion:explorer-reveal-current-folder', revealCurrentFolder);
+    window.addEventListener('allusion:explorer-bookmark-current-folder', bookmarkCurrent);
+    return () => {
+      window.removeEventListener('allusion:explorer-toggle-recursive', toggleRecursive);
+      window.removeEventListener('allusion:explorer-reveal-current-folder', revealCurrentFolder);
+      window.removeEventListener('allusion:explorer-bookmark-current-folder', bookmarkCurrent);
+    };
+  }, [bookmarkCurrentFolder, uiStore]);
+
   const readDirectory = useCallback(async (absolutePath: string, forceRefresh = false): Promise<ExplorerDirectoryEntry[]> => {
     const cached = !forceRefresh ? directoryCache.current.get(absolutePath) : undefined;
     if (cached) {
