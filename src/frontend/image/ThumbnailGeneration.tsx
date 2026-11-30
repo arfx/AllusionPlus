@@ -39,6 +39,7 @@ type PendingRequest = {
   dispatchedWorker?: number;
   callbacks: Callback[];
   timer: ReturnType<typeof setTimeout>;
+  timedOut?: boolean;
   cancelVideo?: () => void;
 };
 type Callback = (success: boolean) => void;
@@ -57,7 +58,7 @@ const finishRequest = (fileId: ID, success: boolean): void => {
   if (!request) return;
   clearTimeout(request.timer);
   pending.delete(fileId);
-  request.callbacks.forEach((callback) => callback(success));
+  if (!request.timedOut) request.callbacks.forEach((callback) => callback(success));
   dispatchRequests();
 };
 
@@ -131,8 +132,10 @@ export const generateThumbnailUsingWorker = action(
         if (request.dispatchedWorker === undefined) {
           finishRequest(file.id, !timeoutReject);
         } else {
+          request.timedOut = true;
           request.callbacks.forEach((callback) => callback(!timeoutReject));
           request.callbacks = [];
+          clearTimeout(request.timer);
           // Keep the worker slot and request entry until the decoder returns.
           // The late response performs the actual scheduler cleanup.
         }
