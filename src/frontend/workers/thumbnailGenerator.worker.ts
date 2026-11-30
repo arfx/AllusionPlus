@@ -107,66 +107,31 @@ const generateAndStoreThumbnail = async (
 // The worker context
 const ctx: Worker = self as any;
 
-// Set up a queue of thumbnails that need to be processed
-// Without a queue, I've had to restart my computer since everything froze
-// (not 100% sure whether that was the cause)
-// TODO: Max queue length, so that when the user scrolls a lot, the most recent images will show up earlier?
-// (-> discard old requests)
-const queue: IThumbnailMessage[] = [];
-const MAX_PARALLEL_THUMBNAILS = 4; // Related to amount of workers. Currently 4 workers with 4 thumbs in parallel = 16 thumbs parallel total
-const MAX_QUEUE_LENGTH = 8;
-let curParallelThumbnails = 0;
+// One in-flight decode per worker. The main-thread scheduler owns prioritization
+// and queue limits, keeping total concurrency bounded and scroll reprioritization global.
+const active = new Set<string>();
 
-const addToQueue = (data: IThumbnailMessage) => {
-  if (queue.length >= MAX_QUEUE_LENGTH) {
-    queue.shift();
-    console.debug(`Queue full (${MAX_QUEUE_LENGTH}). Removed oldest request.`);
-  }
-
-  queue.push(data);
-};
-
-async function processMessage(data: IThumbnailMessage) {
+async function processMessage(data: IThumbnailMessage): Promise<void> {
   const { filePath, thumbnailFilePath, fileId, imageBitmap } = data;
+  if (active.has(String(fileId))) return;
+  active.add(String(fileId));
   try {
-    // console.log('Processing thumbnail message', { data, curParallelThumbnails, queue });
-    if (curParallelThumbnails < MAX_PARALLEL_THUMBNAILS) {
-      curParallelThumbnails++;
-      const thumbnailPath = await generateAndStoreThumbnail(
-        filePath,
-        thumbnailFilePath,
-        imageBitmap,
-      );
-      const response: IThumbnailMessageResponse = {
-        fileId,
-        thumbnailPath: thumbnailPath || filePath,
-      };
-      ctx.postMessage(response);
-      curParallelThumbnails--;
-    } else {
-      addToQueue(data);
-    }
-  } catch (err) {
-    curParallelThumbnails--;
-    console.error('Could not generate image thumbnail', data.filePath, err);
-    // If an error occurs, just load the real file
-    ctx.postMessage({ fileId, thumbnailPath: filePath });
-  }
-  if (curParallelThumbnails < MAX_PARALLEL_THUMBNAILS && queue.length > 0) {
-    processMessage(queue.shift()!); // "pop" from the queue. First elements are at the start, so shift em
+    const thumbnailPath = await generateAndStoreThumbnail(filePath, thumbnailFilePath, imageBitmap);
+    const response: IThumbnailMessageResponse = {
+      fileId,
+      thumbnailPath: thumbnailPath || filePath,
+    };
+    ctx.postMessage(response);
+  } catch (error) {
+    console.error('Could not generate image thumbnail', filePath, error);
+    ctx.postMessage({ fileId, thumbnailPath: '' });
+  } finally {
+    active.delete(String(fileId));
   }
 }
 
-// Respond to message from parent thread
+// Respond to messages from the main-thread scheduler.
 ctx.addEventListener('message', async (event) => {
-  // Remove the image from the queue when timeout occurs
-  if (event.data.type === 'cancel') {
-    const index = queue.findIndex((item) => item.fileId === event.data.fileId);
-    if (index !== -1) {
-      queue.splice(index, 1);
-      console.debug(`Cancelled request for fileId: ${event.data.fileId}`);
-    }
-    return;
-  }
-  await processMessage(event.data);
+  if (event.data?.type === 'cancel') return;
+  await processMessage(event.data as IThumbnailMessage);
 });
