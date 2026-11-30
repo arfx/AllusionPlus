@@ -135,7 +135,9 @@ export const generateThumbnailUsingWorker = action(
         request.cancelVideo?.();
         // A timeout only releases the caller. An in-flight worker remains occupied
         // until its response arrives; otherwise repeated timeouts could exceed the pool limit.
-        if (request.dispatchedWorker === undefined) {
+        if (!request.dispatched && request.waitingForVideo) {
+          finishRequest(file.id, !timeoutReject);
+        } else if (request.dispatchedWorker === undefined) {
           finishRequest(file.id, !timeoutReject);
         } else {
           request.timedOut = true;
