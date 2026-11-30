@@ -34,6 +34,8 @@ type PendingRequest = {
   msg: IThumbnailMessage;
   priority: ThumbnailPriority;
   sequence: number;
+  dispatched: boolean;
+  waitingForVideo: boolean;
   callbacks: Callback[];
   timer: ReturnType<typeof setTimeout>;
 };
@@ -61,13 +63,13 @@ const dispatchRequests = (): void => {
   for (let workerIndex = 0; workerIndex < workers.length; workerIndex++) {
     if (workerBusy[workerIndex]) continue;
     const next = [...pending.values()]
-      .filter((request) => !(request as any).dispatched)
+      .filter((request) => !request.dispatched && !request.waitingForVideo)
       .sort((a, b) => {
         if (a.priority !== b.priority) return a.priority === 'visible' ? -1 : 1;
         return a.sequence - b.sequence;
       })[0];
     if (!next) return;
-    (next as any).dispatched = true;
+    next.dispatched = true;
     workerBusy[workerIndex] = true;
     workers[workerIndex].postMessage(next.msg);
   }
@@ -121,6 +123,8 @@ export const generateThumbnailUsingWorker = action(
         msg,
         priority,
         sequence: nextSequence++,
+        dispatched: false,
+        waitingForVideo: isFileExtensionVideo(file.extension),
         callbacks: [(success) => (success ? resolve() : reject(new Error('Thumbnail generation failed')))],
         timer,
       });
@@ -134,6 +138,7 @@ export const generateThumbnailUsingWorker = action(
               return;
             }
             request.msg.imageBitmap = bitmap;
+            request.waitingForVideo = false;
             dispatchRequests();
           })
           .catch((error) => finishRequest(file.id, false));
