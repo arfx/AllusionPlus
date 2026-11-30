@@ -39,6 +39,7 @@ type PendingRequest = {
   dispatchedWorker?: number;
   callbacks: Callback[];
   timer: ReturnType<typeof setTimeout>;
+  cancelVideo?: () => void;
 };
 type Callback = (success: boolean) => void;
 
@@ -137,7 +138,7 @@ export const generateThumbnailUsingWorker = action(
         }
         finishRequest(file.id, !timeoutReject);
       }, timeout);
-      pending.set(file.id, {
+      const request: PendingRequest = {
         msg,
         priority,
         sequence: nextSequence++,
@@ -145,7 +146,8 @@ export const generateThumbnailUsingWorker = action(
         waitingForVideo: isFileExtensionVideo(file.extension),
         callbacks: [(success) => (success ? resolve() : reject(new Error('Thumbnail generation failed')))],
         timer,
-      });
+      };
+      pending.set(file.id, request);
 
       if (isFileExtensionVideo(file.extension)) {
         generateVideoThumbnailBitmap(file.absolutePath)
