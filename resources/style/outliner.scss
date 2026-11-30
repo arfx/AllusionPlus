@@ -368,9 +368,7 @@
   min-width: 0;
   min-height: 0;
 }
-.dockable-file-editors .floating-switch-side-button {
-  display: none;
-}
+/* Keep the original float/dock control available in the dockable sidebar. */
 .dockable-file-editors .floating-panel > :not(header) {
   flex: 1 1 auto;
   min-height: 0;
