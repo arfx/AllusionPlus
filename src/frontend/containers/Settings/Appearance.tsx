@@ -75,6 +75,9 @@ export const Appearance = observer(() => {
         <Toggle checked={uiStore.areSidebarActionIconsAlwaysVisible} onChange={uiStore.setSidebarActionIconsAlwaysVisible}>
           Always show sidebar action icons
         </Toggle>
+        <Toggle checked={uiStore.areOutlinerActionBarLibraryButtonsVisible} onChange={uiStore.setOutlinerActionBarLibraryButtonsVisible}>
+          Show &quot;All Images&quot; and &quot;Untagged Images&quot; buttons
+        </Toggle>
       </div>
 
       <h3>Display</h3>

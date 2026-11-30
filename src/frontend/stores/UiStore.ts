@@ -176,6 +176,7 @@ type PersistentPreferenceFields =
   | 'showTreeConnectorLines'
   | 'isDockableSidebarEnabled'
   | 'areSidebarActionIconsAlwaysVisible'
+  | 'areOutlinerActionBarLibraryButtonsVisible'
   | 'hotkeyMap'
   | 'thumbnailTagOverlayMode'
   | 'inheritedTagsVisibilityMode'
@@ -266,6 +267,7 @@ class UiStore {
   @observable showTreeConnectorLines: boolean = false;
   @observable isDockableSidebarEnabled: boolean = true;
   @observable areSidebarActionIconsAlwaysVisible: boolean = false;
+  @observable areOutlinerActionBarLibraryButtonsVisible: boolean = true;
   @observable isRefreshing: boolean = false;
 
   /** Indicates the visibility of each toolbar button */
@@ -470,6 +472,10 @@ class UiStore {
 
   @action.bound setSidebarActionIconsAlwaysVisible(enabled: boolean): void {
     this.areSidebarActionIconsAlwaysVisible = enabled;
+  }
+
+  @action.bound setOutlinerActionBarLibraryButtonsVisible(visible: boolean): void {
+    this.areOutlinerActionBarLibraryButtonsVisible = visible;
   }
 
   @action.bound toggleShowTreeConnectorLines(): void {
@@ -1907,6 +1913,7 @@ class UiStore {
         this.showTreeConnectorLines = Boolean(prefs.showTreeConnectorLines ?? false);
         this.isDockableSidebarEnabled = Boolean(prefs.isDockableSidebarEnabled ?? true);
         this.areSidebarActionIconsAlwaysVisible = Boolean(prefs.areSidebarActionIconsAlwaysVisible ?? false);
+        this.areOutlinerActionBarLibraryButtonsVisible = Boolean(prefs.areOutlinerActionBarLibraryButtonsVisible ?? true);
         this.isThumbnailFilenameOverlayEnabled = Boolean(prefs.isThumbnailFilenameOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.isThumbnailResolutionOverlayEnabled = Boolean(prefs.isThumbnailResolutionOverlayEnabled ?? false); // eslint-disable-line prettier/prettier
         this.areFileEditorsDocked = Boolean(prefs.areFileEditorsDocked ?? false);
@@ -1998,6 +2005,7 @@ class UiStore {
       showTreeConnectorLines: this.showTreeConnectorLines,
       isDockableSidebarEnabled: this.isDockableSidebarEnabled,
       areSidebarActionIconsAlwaysVisible: this.areSidebarActionIconsAlwaysVisible,
+      areOutlinerActionBarLibraryButtonsVisible: this.areOutlinerActionBarLibraryButtonsVisible,
       hotkeyMap: { ...this.hotkeyMap },
       isThumbnailFilenameOverlayEnabled: this.isThumbnailFilenameOverlayEnabled,
       thumbnailTagOverlayMode: this.thumbnailTagOverlayMode,

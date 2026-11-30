@@ -43,6 +43,7 @@ export const OutlinerActionBar = observer(() => {
 
   return (
     <Toolbar id="actionbar" label="Action Bar" controls="content-view">
+      {uiStore.areOutlinerActionBarLibraryButtonsVisible && <>
       <ToolbarButton
         text={fileStore.numTotalFiles}
         icon={IconSet.MEDIA}
@@ -57,6 +58,7 @@ export const OutlinerActionBar = observer(() => {
         pressed={fileStore.showsUntaggedContent}
         tooltip={TooltipInfo.Untagged}
       />
+      </>}
       {fileStore.numMissingFiles > 0 && (
         <ToolbarButton
           text={fileStore.numMissingFiles}
