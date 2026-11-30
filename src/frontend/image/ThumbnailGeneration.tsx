@@ -8,6 +8,7 @@ import { thumbnailFormat } from 'common/config';
 import { ID } from '../../api/id';
 import { ClientFile } from '../entities/File';
 import { encodeFilePath, isFileExtensionVideo } from 'common/fs';
+import { recordPerf, recordPerfEvent } from '../../../common/perf';
 
 export interface IThumbnailMessage {
   filePath: string;
