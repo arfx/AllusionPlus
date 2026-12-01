@@ -1,7 +1,7 @@
 import fse from 'fs-extra';
 import { action } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ellipsize, humanFileSize } from 'common/fmt';
 import { encodeFilePath, isFileExtensionVideo } from 'common/fs';
@@ -182,37 +182,6 @@ const Thumbnail = observer(
     const [isPlaying, setIsPlaying] = useState<boolean | undefined>(undefined);
     const [useVideo, setUseVideo] = useState<boolean>(false);
     const thumbnailRef = useRef<HTMLImageElement>(null);
-    const [thumbnailPriority, setThumbnailPriority] = useState<'visible' | 'prefetch'>('visible');
-
-    const updateThumbnailPriority = useCallback((): void => {
-      const cell = thumbnailRef.current?.closest('[data-masonrycell]') as HTMLElement | null;
-      const viewport = cell?.closest('.masonry') as HTMLElement | null;
-      if (!cell || !viewport) {
-        setThumbnailPriority('visible');
-        return;
-      }
-
-      const cellRect = cell.getBoundingClientRect();
-      const viewportRect = viewport.getBoundingClientRect();
-      const visible =
-        cellRect.bottom > viewportRect.top &&
-        cellRect.top < viewportRect.bottom &&
-        cellRect.right > viewportRect.left &&
-        cellRect.left < viewportRect.right;
-      setThumbnailPriority(visible ? 'visible' : 'prefetch');
-    }, []);
-
-    useLayoutEffect(() => {
-      updateThumbnailPriority();
-      const viewport = thumbnailRef.current?.closest('.masonry');
-      if (!viewport) return;
-      viewport.addEventListener('scroll', updateThumbnailPriority, { passive: true });
-      window.addEventListener('resize', updateThumbnailPriority);
-      return () => {
-        viewport.removeEventListener('scroll', updateThumbnailPriority);
-        window.removeEventListener('resize', updateThumbnailPriority);
-      };
-    }, [updateThumbnailPriority]);
 
     // This will check whether a thumbnail exists, generate it if needed.
     const imageSource = usePromise(
@@ -221,8 +190,7 @@ const Thumbnail = observer(
       mounted,
       thumbnailPath,
       uiStore.isList || (!forceNoThumbnail && !isPlaying),
-      thumbnailPriority,
-      async (file, isBroken, mounted, thumbnailPath, useThumbnail, priority) => {
+      async (file, isBroken, mounted, thumbnailPath, useThumbnail) => {
         // If it is broken, only show thumbnail if it exists.
         if (!mounted || isBroken === true) {
           // fse.pathExists doesn't work if the path have url parameters
@@ -235,7 +203,21 @@ const Thumbnail = observer(
 
         if (useThumbnail) {
           //this line will throw an exception if the thumbnail generation gets rejected / throw
-          await imageLoader.ensureThumbnail(file, priority);
+          const cell = thumbnailRef.current?.closest('[data-masonrycell]') as HTMLElement | null;
+          const viewport = cell?.closest('.masonry') as HTMLElement | null;
+          let priority: 'visible' | 'prefetch' = 'visible';
+          if (cell && viewport) {
+            const cellRect = cell.getBoundingClientRect();
+            const viewportRect = viewport.getBoundingClientRect();
+            priority =
+              cellRect.bottom > viewportRect.top &&
+              cellRect.top < viewportRect.bottom &&
+              cellRect.right > viewportRect.left &&
+              cellRect.left < viewportRect.right
+                ? 'visible'
+                : 'prefetch';
+          }
+          await imageLoader.ensureThumbnail(file, priority, cell ?? undefined);
           return getThumbnail(file);
         } else {
           const src = await imageLoader.getImageSrc(file);
