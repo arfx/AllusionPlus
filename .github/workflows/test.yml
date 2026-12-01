@@ -7,10 +7,11 @@ on:
     branches:
       - master
       - feature/thumbnail-performance
-  # Only test pull requests to master
+  # Test pull requests targeting master or the thumbnail work's parent branch
   pull_request:
     branches:
       - master
+      - feature/general-improvements
 
 jobs:
   test:
