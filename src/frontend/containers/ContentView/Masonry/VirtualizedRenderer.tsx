@@ -10,6 +10,7 @@ import useMountState from '../../../hooks/useMountState';
 import { MasonryCell } from '../GalleryItem';
 import { Layouter, findViewportEdge } from './layout-helpers';
 import { isFileExtensionVideo } from 'common/fs';
+import { updatePendingThumbnailPriorities } from '../../../image/ThumbnailGeneration';
 
 const SCROLL_PAGE_THRESHOLD = 200;
 
@@ -143,6 +144,7 @@ const VirtualizedRenderer = observer(
     }, [fileStore]);
 
     const handleScroll = useCallback(() => {
+      if (wrapperRef.current) updatePendingThumbnailPriorities(wrapperRef.current);
       throttledRedetermine.current(
         numImages,
         overscan || 0,
