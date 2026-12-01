@@ -124,7 +124,7 @@ async function processMessage(data: IThumbnailMessage): Promise<void> {
     recordPerf('thumbnail.workerJob', performance.now() - processStartedAt);
     const response: IThumbnailMessageResponse = {
       fileId,
-      thumbnailPath: thumbnailPath || filePath,
+      thumbnailPath,
     };
     ctx.postMessage(response);
   } catch (error) {
