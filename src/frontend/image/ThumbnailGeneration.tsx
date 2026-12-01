@@ -93,6 +93,8 @@ const dispatchRequests = (): void => {
         workers[workerIndex].postMessage(next.msg);
       }
     } catch (error) {
+      // postMessage only transfers ownership when it succeeds.
+      next.msg.imageBitmap?.close();
       console.error('Could not dispatch thumbnail request', error);
       handleWorkerResponse(workerIndex, next.msg.fileId, false);
     }
