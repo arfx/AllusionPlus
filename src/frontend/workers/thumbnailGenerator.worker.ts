@@ -116,7 +116,10 @@ const active = new Set<string>();
 
 async function processMessage(data: IThumbnailMessage): Promise<void> {
   const { filePath, thumbnailFilePath, fileId, imageBitmap } = data;
-  if (active.has(String(fileId))) return;
+  if (active.has(String(fileId))) {
+    imageBitmap?.close();
+    return;
+  }
   active.add(String(fileId));
   try {
     const processStartedAt = performance.now();
@@ -131,6 +134,8 @@ async function processMessage(data: IThumbnailMessage): Promise<void> {
     console.error('Could not generate image thumbnail', filePath, error);
     ctx.postMessage({ fileId, thumbnailPath: '' });
   } finally {
+    // The bitmap is transferred to this worker. Close it even on cache hits or errors.
+    imageBitmap?.close();
     active.delete(String(fileId));
   }
 }
