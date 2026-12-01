@@ -2,10 +2,11 @@
 name: Build/test
 
 on:
-  # Test all commits to master
+  # Test all commits to master and the thumbnail performance work branch
   push:
     branches:
       - master
+      - feature/thumbnail-performance
   # Only test pull requests to master
   pull_request:
     branches:
