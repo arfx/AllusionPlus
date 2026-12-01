@@ -42,6 +42,7 @@ type PendingRequest = {
   callbacks: Callback[];
   timer?: ReturnType<typeof setTimeout>;
   cancelVideo?: () => void;
+  element?: HTMLElement;
 };
 
 const workers: Worker[] = [];
@@ -85,7 +86,16 @@ const dispatchRequests = (): void => {
     workerBusy[workerIndex] = true;
     workerCurrentFile[workerIndex] = next.msg.fileId;
     recordPerfEvent('thumbnail', 'dispatched');
-    workers[workerIndex].postMessage(next.msg);
+    try {
+      if (next.msg.imageBitmap) {
+        workers[workerIndex].postMessage(next.msg, [next.msg.imageBitmap]);
+      } else {
+        workers[workerIndex].postMessage(next.msg);
+      }
+    } catch (error) {
+      console.error('Could not dispatch thumbnail request', error);
+      handleWorkerResponse(workerIndex, next.msg.fileId, false);
+    }
   }
 };
 
@@ -106,9 +116,13 @@ export const generateThumbnailUsingWorker = action(
     timeoutReject = true,
     timeout = REQUEST_TIMEOUT_MS,
     priority: ThumbnailPriority = 'visible',
+    element?: HTMLElement,
   ): Promise<void> => {
     const existing = pending.get(file.id);
     if (existing) {
+      if (existing.timedOut) {
+        return Promise.reject(new Error('Thumbnail generation already timed out'));
+      }
       recordPerfEvent('thumbnail', 'deduplicated');
       if (priority === 'visible') existing.priority = 'visible';
       return new Promise<void>((resolve, reject) => {
@@ -137,6 +151,7 @@ export const generateThumbnailUsingWorker = action(
         sequence: nextSequence++,
         dispatched: false,
         waitingForVideo: isFileExtensionVideo(file.extension),
+        element,
         callbacks: [
           (success: boolean) =>
             success ? resolve() : reject(new Error('Thumbnail generation failed')),
@@ -192,6 +207,26 @@ export const generateThumbnailUsingWorker = action(
 );
 
 /** Install the app-wide worker pool once; React remounts must not terminate in-flight jobs. */
+export const updatePendingThumbnailPriorities = (viewport: HTMLElement): void => {
+  const viewportRect = viewport.getBoundingClientRect();
+  let changed = false;
+  for (const request of pending.values()) {
+    if (request.dispatched || !request.element) continue;
+    const rect = request.element.getBoundingClientRect();
+    const visible =
+      rect.bottom > viewportRect.top &&
+      rect.top < viewportRect.bottom &&
+      rect.right > viewportRect.left &&
+      rect.left < viewportRect.right;
+    const nextPriority: ThumbnailPriority = visible ? 'visible' : 'prefetch';
+    if (request.priority !== nextPriority) {
+      request.priority = nextPriority;
+      changed = true;
+    }
+  }
+  if (changed) dispatchRequests();
+};
+
 export const useWorkerListener = (): void => {
   useEffect(() => {
     if (workerListenerInstalled) return;
