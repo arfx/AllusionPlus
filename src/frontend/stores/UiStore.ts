@@ -1260,7 +1260,8 @@ class UiStore {
   @action.bound async addTagsToSelectedFiles(tags: ClientTag[]): Promise<void> {
     const selection = Array.from(this.rootStore.uiStore.fileSelection);
     selection.forEach((f) => f.addTags(tags));
-    if (this.isAllFilesSelected) {
+    // Explorer files are temporary and are not represented in the Library backend.
+    if (this.isAllFilesSelected && !this.rootStore.fileStore.isExplorerMode) {
       await this.rootStore.fileStore.addTagsToFilteredFiles(tags);
     }
   }
@@ -1269,7 +1270,8 @@ class UiStore {
   @action.bound async removeTagsFromSelectedFiles(tags: ClientTag[]): Promise<void> {
     const selection = Array.from(this.rootStore.uiStore.fileSelection);
     selection.forEach((f) => tags.forEach((t) => f.removeTag(t)));
-    if (this.isAllFilesSelected) {
+    // Explorer files are temporary and are not represented in the Library backend.
+    if (this.isAllFilesSelected && !this.rootStore.fileStore.isExplorerMode) {
       await this.rootStore.fileStore.removeTagsFromFilteredFiles(tags);
     }
   }

@@ -51,6 +51,8 @@ export class ClientFile {
   private saveHandler: IReactionDisposer;
   private autoSave: boolean = true;
   private readonly onChange?: (file: FileDTO) => void;
+  /** Explorer files are temporary and must not affect Library tag counts. */
+  private readonly isExplorerFile: boolean;
 
   readonly ino: string;
   readonly id: ID;
@@ -85,6 +87,8 @@ export class ClientFile {
   ) {
     this.store = store;
     this.onChange = options.onChange;
+    this.autoSave = options.autoSave ?? true;
+    this.isExplorerFile = options.onChange !== undefined;
 
     this.ino = fileProps.ino;
     this.id = fileProps.id;
@@ -192,11 +196,13 @@ export class ClientFile {
     const hasTag = this.tags.has(tag);
     if (!hasTag) {
       this.tags.add(tag);
-      this.store.addRecentlyUsedTag(tag);
-      tag.incrementFileCount();
+      if (!this.isExplorerFile) {
+        this.store.addRecentlyUsedTag(tag);
+        tag.incrementFileCount();
 
-      if (this.tags.size === 1 && !this.isBroken) {
-        this.store.decrementNumUntaggedFiles();
+        if (this.tags.size === 1 && !this.isBroken) {
+          this.store.decrementNumUntaggedFiles();
+        }
       }
     }
   }
@@ -207,12 +213,14 @@ export class ClientFile {
     tagsToAdd.forEach((tag) => {
       if (!this.tags.has(tag)) {
         this.tags.add(tag);
-        this.store.addRecentlyUsedTag(tag);
-        tag.incrementFileCount();
+        if (!this.isExplorerFile) {
+          this.store.addRecentlyUsedTag(tag);
+          tag.incrementFileCount();
+        }
       }
     });
 
-    if (wasEmpty && this.tags.size > 0 && !this.isBroken) {
+    if (!this.isExplorerFile && wasEmpty && this.tags.size > 0 && !this.isBroken) {
       this.store.decrementNumUntaggedFiles();
     }
   }
@@ -228,7 +236,7 @@ export class ClientFile {
 
   @action.bound removeTag(tag: ClientTag): void {
     const hadTag = this.tags.delete(tag);
-    if (hadTag) {
+    if (hadTag && !this.isExplorerFile) {
       tag.decrementFileCount();
       this.store.addRecentlyUsedTag(tag);
 
@@ -244,8 +252,10 @@ export class ClientFile {
 
   @action.bound clearTags(): void {
     if (this.tags.size > 0) {
-      this.store.incrementNumUntaggedFiles();
-      this.tags.forEach((tag) => tag.decrementFileCount());
+      if (!this.isExplorerFile) {
+        this.store.incrementNumUntaggedFiles();
+        this.tags.forEach((tag) => tag.decrementFileCount());
+      }
       this.tags.clear();
     }
   }
