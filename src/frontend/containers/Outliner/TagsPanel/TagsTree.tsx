@@ -826,7 +826,8 @@ const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
             tooltip="Show tags used by Explorer files"
           />
           {activeTab === 'library' && (
-          {!tagStore.fileCountsInitialized && (
+            <>
+              {!tagStore.fileCountsInitialized && (
             <ToolbarButton
               icon={IconSet.RELOAD_COMPACT}
               text="Update Tag File Counts"
@@ -849,6 +850,7 @@ const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
               tooltip="Add a new tag"
             />
           )}
+            </>
           )}
         </Toolbar>
       }
