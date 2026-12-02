@@ -828,28 +828,28 @@ const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
           {activeTab === 'library' && (
             <>
               {!tagStore.fileCountsInitialized && (
-            <ToolbarButton
-              icon={IconSet.RELOAD_COMPACT}
-              text="Update Tag File Counts"
-              onClick={() => tagStore.updateTagSubTreeFileCounts(root)}
-              tooltip={'Update Tag File Counts'}
-            />
-          )}
-          {uiStore.tagSelection.size > 0 ? (
-            <ToolbarButton
-              icon={IconSet.CLOSE}
-              text="Clear"
-              onClick={uiStore.clearTagSelection}
-              tooltip="Clear Selection"
-            />
-          ) : (
-            <ToolbarButton
-              icon={IconSet.PLUS}
-              text="New Tag"
-              onClick={handleRootAddTag}
-              tooltip="Add a new tag"
-            />
-          )}
+                <ToolbarButton
+                  icon={IconSet.RELOAD_COMPACT}
+                  text="Update Tag File Counts"
+                  onClick={() => tagStore.updateTagSubTreeFileCounts(root)}
+                  tooltip="Update Tag File Counts"
+                />
+              )}
+              {uiStore.tagSelection.size > 0 ? (
+                <ToolbarButton
+                  icon={IconSet.CLOSE}
+                  text="Clear"
+                  onClick={uiStore.clearTagSelection}
+                  tooltip="Clear Selection"
+                />
+              ) : (
+                <ToolbarButton
+                  icon={IconSet.PLUS}
+                  text="New Tag"
+                  onClick={handleRootAddTag}
+                  tooltip="Add a new tag"
+                />
+              )}
             </>
           )}
         </Toolbar>
