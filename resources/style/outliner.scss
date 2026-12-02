@@ -1,0 +1,402 @@
+///////////////////////////////// Outliner /////////////////////////////////
+
+// CONTAINER
+
+#outliner .toolbar-button {
+  border-radius: 0.125rem;
+}
+
+#outliner-content {
+  overflow: hidden;
+  position: absolute;
+  bottom: 2.5rem;
+  left: 0rem;
+  right: 0rem;
+
+  top: 0rem;
+
+  #outliner.actionbar-hidden & {
+    bottom: 0;
+  }
+
+  &:hover header [role='toolbar'] {
+    opacity: 1;
+  }
+
+  &:hover #file-editors-panel-header .toolbar-button  {
+    opacity: 1;
+  }
+}
+
+#outliner-content .floating-switch-side-button {
+  opacity: unset;
+}
+
+.section {
+  // margin-bottom: 1rem;
+
+  // Show an outline to indicate the section needs attention
+  &.attention {
+    > div {
+      padding: 1rem;
+      i {
+        text-decoration: none;
+        color: var(--text-color);
+      }
+    }
+    // Show all buttons, even without hover
+    header div {
+      opacity: 1;
+    }
+  }
+}
+
+// HIERARCHY
+
+#tree-footer {
+  flex: 1;
+  position: relative;
+  //min-height: 1rem;
+  &::after {
+    content: "";
+    position: absolute;
+    height: 1rem;
+    width: 100%;
+    bottom: -1rem;
+  }
+}
+
+#tag-hierarchy,
+#location-list,
+#saved-searches-list {
+  .btn-icon {
+    display: none;
+  }
+
+  .tree-content-label:hover > .btn-icon,
+  .tree-content-label > .btn-icon[aria-hidden='false'] {
+    display: flex;
+  }
+}
+
+// HEADER
+
+#outliner-content header {
+  height: 1.5rem;
+  display: flex;
+  align-items: center;
+  padding: 0 0.5rem 0 1rem;
+  background: var(--background-color);
+  outline: 0.0625rem solid var(--border-color);
+
+  h2 {
+    cursor: pointer;
+    flex: 1 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    line-height: 1.5;
+  }
+
+  [role='toolbar'] {
+    opacity: 0;
+  }
+
+  [role='toolbar']:focus-within {
+    opacity: 1;
+  }
+
+  .toolbar-button {
+    min-height: 1.5rem;
+    min-width: 1.5rem;
+
+    &[aria-pressed='true'],
+    &[aria-checked='true'] {
+      color: var(--accent-color);
+    }
+  }
+}
+
+// LIST
+
+.tree-content-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  height: 1.5rem;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+
+  span {
+    display: inline-flex;
+  }
+
+  // Invisible border for elimitating content resizing when adding border
+  border: 2px solid transparent;
+  margin-left: -2px;
+
+  &[data-dnd-target='true'] {
+    color: var(--accent-color);
+    border: 2px solid transparent;
+
+    &.center {
+      border: 2px solid var(--accent-color);
+    }
+
+    &.top {
+      border-top: 2px solid var(--accent-color);
+    }
+
+    &.bottom {
+      border-bottom: 2px solid var(--accent-color);
+    }
+  }
+
+  &[data-dnd-source='true'] {
+    opacity: 0.25;
+  }
+
+  // For the folder/tag icon on the left of the label
+  > .custom-icon,
+  > span > .custom-icon {
+    margin-right: 0.375rem;
+    pointer-events: none;
+  }
+
+  > .btn-icon {
+    cursor: pointer;
+    margin-left: 0.25rem;
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  > .label-text {
+    flex: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: clip visible;
+    line-height: 1;
+    padding-bottom: 0px;
+  }
+
+  &:has(> .label-text.label-header) {
+    font-weight: bold;
+  }
+
+  > .indicator {
+    padding: 0.5rem;
+  }
+
+  input {
+    width: 100%;
+  }
+
+  &[data-watching='false'] {
+    SVG {
+      //color: var(--text-color-muted);
+      opacity: 0.63;
+    }
+  }
+}
+
+// ACTIONBAR
+
+#actionbar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2rem;
+  justify-content: center;
+
+  .toolbar-button {
+    margin: 0.25rem;
+    padding: 0 0.25rem;
+    min-height: 1.5rem;
+
+    &:active,
+    &:hover,
+    &[aria-pressed='true'],
+    &[aria-checked='true'] {
+      color: var(--accent-color);
+    }
+  }
+
+  span {
+    margin: 0 0.125rem;
+    font-size: 0.6875rem;
+    font-weight: bold;
+  }
+}
+
+#new-location {
+  overflow: auto;
+  max-height: 500px;
+}
+
+// Modals
+.form-error {
+  color: var(--accent-color-red);
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.location-properties-dialog,
+.tag-properties-dialog {
+  display: flex;
+  flex-direction: column;
+
+  #location-properties-dialog-content,
+  #tag-properties-dialog-content {
+    width: min(90ch, 80vw);
+    max-height: 80vh;
+    overflow: visible auto;
+    flex: 1 1 auto;
+    padding-left: calc(var(--scrollbar-width) + 0.125rem);
+    padding-right: 0.125rem;
+    margin-block: var(--scrollbar-width);
+    scrollbar-gutter: stable;
+
+    & .input {
+      width: 100%;
+    }
+
+    & ul[role='menu']:not([data-popover]) {
+      padding: 0px;
+    }
+
+    & ul[role='menu'] {
+      overflow: visible;
+      display: inline-flex;
+      flex-wrap: wrap;
+
+      li{
+        flex: 1 1 auto;
+      }
+    }
+  }
+}
+
+
+// Saved Explorer folders share the Saved Searches tree styling.
+#tag-hierarchy,
+#location-list,
+#saved-searches-list,
+.saved-folder-bookmarks {
+  .btn-icon { display: none; }
+  .tree-content-label:hover > .btn-icon,
+  .tree-content-label > .btn-icon[aria-hidden='false'] { display: flex; }
+}
+
+.saved-folder-bookmarks .tree-content-label:hover {
+  background-color: var(--hover-color);
+  color: var(--text-color-strong);
+  transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+ 
+
+/* Dockable sidebar panel groups */
+.dockable-sidebar { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.dockable-sidebar-groups { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
+.dockable-panel-group { position: relative; display: flex; flex-direction: column; min-height: 5rem; overflow: hidden; border-top: 1px solid var(--border-color); }
+.dockable-panel-group:first-child { border-top: 0; }
+.dockable-panel-tabs { display: flex; flex: 0 0 auto; align-items: stretch; min-height: 1.75rem; overflow-x: auto; background: var(--background-color); border-bottom: 1px solid var(--border-color); }
+.dockable-panel-tab { flex: 0 0 auto; border: 0; border-right: 1px solid var(--border-color); padding: 0.25rem 0.5rem; background: transparent; color: var(--text-color-muted); font-size: 0.6875rem; white-space: nowrap; cursor: pointer; }
+.dockable-panel-tab:hover { background: var(--hover-color); color: var(--text-color-strong); }
+.dockable-panel-tab { cursor: grab; }
+.dockable-panel-tab.active { color: var(--text-color-strong); background: var(--background-color-secondary); box-shadow: inset 0 -2px 0 var(--accent-color); }
+.dockable-panel-content { position: relative; display: flex; flex: 1 1 auto; min-height: 0; overflow: auto; }
+.dockable-panel-view { flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
+.dockable-panel-empty { margin: auto; padding: 1rem; color: var(--text-color-muted); font-size: 0.75rem; }
+.dockable-panel-resize { flex: 0 0 5px; cursor: row-resize; background: transparent; position: relative; z-index: 2; touch-action: none; }
+.dockable-panel-resize:hover, .dockable-panel-resize:active { background: var(--accent-color); opacity: 0.45; }
+.dockable-drop-preview { position: absolute; z-index: 30; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent-color); background: var(--background-color-secondary); color: var(--text-color-strong); font-size: 0.8rem; font-weight: 600; pointer-events: none; text-align: center; opacity: 0.94; }
+.dockable-drop-preview.center { inset: 1.75rem 0 0; border-style: solid; }
+.dockable-drop-preview.top { top: 0; left: 0; right: 0; height: 22%; }
+.dockable-drop-preview.bottom { bottom: 0; left: 0; right: 0; height: 22%; }
+
+.dockable-panel-tabs { cursor: pointer; }
+.dockable-panel-group.collapsed { min-height: 1.75rem; }
+.dockable-panel-group.collapsed .dockable-panel-tabs { border-bottom: 0; }
+
+
+/* Keep the complete TagsPanel and its original virtualized tree sized inside a dockable group. */
+.dockable-panel-view > .dockable-tags-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dockable-tags-panel > .section {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dockable-tags-panel > .section > .collapse {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+
+
+/* File editor is hosted by DockableSidebar; disable the legacy floating/docking switch. */
+.dockable-file-editors {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.dockable-file-editors > .floating-panel[data-docked='true'] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* Keep the original float/dock control available in the dockable sidebar. */
+.dockable-file-editors .floating-panel > :not(header) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+
+/* Optional persistent action buttons in sidebar tree rows and panel headers. */
+#outliner-content.sidebar-action-icons-always-visible #tag-hierarchy .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible #location-list .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible #saved-searches-list .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible .saved-folder-bookmarks .btn-icon,
+#outliner-content.sidebar-action-icons-always-visible header [role='toolbar'],
+#outliner-content.sidebar-action-icons-always-visible #file-editors-panel-header .toolbar-button {
+  display: flex;
+  opacity: 1;
+}
+
+
+/* Keep the Saved Searches title and toolbar fixed while its list scrolls,
+   matching the Tags panel header behavior. */
+#outliner-content header.saved-searches-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex: 0 0 1.5rem;
+}
