@@ -814,12 +814,14 @@ const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
       headerToolbar={
         <Toolbar controls="tag-hierarchy" isCompact>
           <ToolbarButton
+            icon={IconSet.TAG}
             text="Library"
             onClick={() => setActiveTab('library')}
             pressed={activeTab === 'library'}
             tooltip="Show Library tags"
           />
           <ToolbarButton
+            icon={IconSet.FOLDER_CLOSE}
             text="Explorer"
             onClick={() => setActiveTab('explorer')}
             pressed={activeTab === 'explorer'}
