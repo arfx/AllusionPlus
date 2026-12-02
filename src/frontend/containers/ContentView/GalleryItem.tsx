@@ -181,13 +181,14 @@ export const Thumbnail = observer(
     const { thumbnailPath, isBroken } = file;
     const [isPlaying, setIsPlaying] = useState<boolean | undefined>(undefined);
     const [useVideo, setUseVideo] = useState<boolean>(false);
-    // This will check whether a thumbnail exists, generate it if needed
-    // this arguments work as dependencies to re-execute the promise
+    const thumbnailRef = useRef<HTMLImageElement>(null);
+
+    // This will check whether a thumbnail exists, generate it if needed.
     const imageSource = usePromise(
       file,
       isBroken,
       mounted,
-      thumbnailPath, // dependency to re-execute
+      thumbnailPath,
       uiStore.isList || (!forceNoThumbnail && !isPlaying),
       async (file, isBroken, mounted, thumbnailPath, useThumbnail) => {
         // If it is broken, only show thumbnail if it exists.
@@ -202,7 +203,21 @@ export const Thumbnail = observer(
 
         if (useThumbnail) {
           //this line will throw an exception if the thumbnail generation gets rejected / throw
-          await imageLoader.ensureThumbnail(file);
+          const cell = thumbnailRef.current?.closest('[data-masonrycell]') as HTMLElement | null;
+          const viewport = cell?.closest('.masonry') as HTMLElement | null;
+          let priority: 'visible' | 'prefetch' = 'visible';
+          if (cell && viewport) {
+            const cellRect = cell.getBoundingClientRect();
+            const viewportRect = viewport.getBoundingClientRect();
+            priority =
+              cellRect.bottom > viewportRect.top &&
+              cellRect.top < viewportRect.bottom &&
+              cellRect.right > viewportRect.left &&
+              cellRect.left < viewportRect.right
+                ? 'visible'
+                : 'prefetch';
+          }
+          await imageLoader.ensureThumbnail(file, priority, cell ?? undefined);
           return getThumbnail(file);
         } else {
           const src = await imageLoader.getImageSrc(file);
@@ -220,7 +235,6 @@ export const Thumbnail = observer(
     const fileId = file.id;
     const fileIdRef = useRef(fileId);
     const videoRef = useRef<HTMLVideoElement>(null);
-    const thumbnailRef = useRef<HTMLImageElement>(null);
     const [loadError, setLoadError] = useState(false);
     const [loading, setLoading] = useState(true);
     const [videoReady, setVideoReady] = useState(false);

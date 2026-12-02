@@ -15,6 +15,7 @@ import { generateThumbnail, getBlob } from './util';
 import { isFileExtensionVideo } from 'common/fs';
 import { getPlaceholderStyle } from './placeholderStyle';
 import { RendererMessenger } from '../../ipc/renderer';
+import { recordPerfEvent } from '../../../common/perf';
 
 // Files whose pixels Chromium cannot decode (e.g. some large/iPhone JPEGs, HEVC
 // video) but the OS can. We remember them so the preview can serve an OS-decoded
@@ -159,7 +160,11 @@ class ImageLoader {
     );
   }
 
-  async ensureThumbnail(file: ClientFile): Promise<boolean> {
+  async ensureThumbnail(
+    file: ClientFile,
+    priority: 'visible' | 'prefetch' = 'visible',
+    element?: HTMLElement,
+  ): Promise<boolean> {
     // Never regenerate over a user-assigned custom thumbnail.
     if (file.hasCustomThumbnail) {
       return false;
@@ -175,15 +180,19 @@ class ImageLoader {
       const fileStats = await fse.stat(absolutePath);
       const thumbStats = await fse.stat(thumbnailPath);
       if (fileStats.mtime < thumbStats.ctime || fileStats.mtime.getTime() > Date.now()) {
+        recordPerfEvent('thumbnail', 'cacheHits');
         return false;
       }
+      recordPerfEvent('thumbnail', 'staleCache');
+    } else {
+      recordPerfEvent('thumbnail', 'cacheMisses');
     }
 
     const handlerType = getHandler(extension);
     switch (handlerType) {
       case 'web':
         try {
-          await generateThumbnailUsingWorker(file, thumbnailPath);
+          await generateThumbnailUsingWorker(file, thumbnailPath, true, 30000, priority, element);
           updateThumbnailPath(file, thumbnailPath);
         } catch {
           // Chromium couldn't decode this file (e.g. some large/iPhone JPEGs, or
@@ -214,6 +223,7 @@ class ImageLoader {
         if (!success) {
           throw new Error('Could not generate or extract thumbnail');
         } else {
+          recordPerfEvent('thumbnail', 'embeddedExtracted');
           updateThumbnailPath(file, thumbnailPath);
         }
         break;
@@ -234,6 +244,7 @@ class ImageLoader {
         await this.generatePlaceholderThumbnail(extension, thumbnailPath);
         updateThumbnailPath(file, thumbnailPath);
     }
+    recordPerfEvent('thumbnail', 'loaderGenerated');
     return true;
   }
 

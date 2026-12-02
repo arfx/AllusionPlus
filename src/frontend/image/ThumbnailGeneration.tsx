@@ -7,6 +7,7 @@ import { thumbnailFormat } from 'common/config';
 import { ID } from '../../api/id';
 import { ClientFile } from '../entities/File';
 import { encodeFilePath, isFileExtensionVideo } from 'common/fs';
+import { recordPerfEvent, setPerfGauge } from '../../../common/perf';
 
 export interface IThumbnailMessage {
   filePath: string;
@@ -21,123 +22,252 @@ export interface IThumbnailMessageResponse {
   thumbnailPath: string;
 }
 
-// TODO: Look into NativeImage operators: https://www.electronjs.org/docs/api/native-image#imageresizeoptions
-
-// Set up multiple workers for max performance
+// A centralized, bounded worker pool. All requests are queued here so
+// visible work can overtake speculative prefetch work.
 const NUM_THUMBNAIL_WORKERS = 4;
-const workers: Worker[] = [];
-for (let i = 0; i < NUM_THUMBNAIL_WORKERS; i++) {
-  workers[i] = new Worker(
-    new URL('src/frontend/workers/thumbnailGenerator.worker', import.meta.url),
-  );
-}
+const MAX_PENDING_REQUESTS = 2048;
+const REQUEST_TIMEOUT_MS = 30000;
 
-let lastSubmittedWorker = 0;
-
+type ThumbnailPriority = 'visible' | 'prefetch';
 type Callback = (success: boolean) => void;
-/** A map of File ID and a callback function for when thumbnail generation is finished or has failed */
-const listeners = new Map<ID, Callback[]>();
+
+type PendingRequest = {
+  msg: IThumbnailMessage;
+  priority: ThumbnailPriority;
+  sequence: number;
+  dispatched: boolean;
+  waitingForVideo: boolean;
+  dispatchedWorker?: number;
+  timedOut?: boolean;
+  callbacks: Callback[];
+  timer?: ReturnType<typeof setTimeout>;
+  cancelVideo?: () => void;
+  element?: HTMLElement;
+};
+
+const workers: Worker[] = [];
+const workerBusy: boolean[] = [];
+const workerCurrentFile: (ID | undefined)[] = [];
+let workerCreationError: Error | undefined;
+let workerListenerInstalled = false;
+const pending = new Map<ID, PendingRequest>();
+let nextSequence = 0;
+let schedulerInitialized = false;
+
+const finishRequest = (fileId: ID, success: boolean): void => {
+  const request = pending.get(fileId);
+  if (!request) return;
+  if (request.timer !== undefined) clearTimeout(request.timer);
+  pending.delete(fileId);
+  if (!request.timedOut) {
+    request.callbacks.forEach((callback) => callback(success));
+  }
+  recordPerfEvent('thumbnail', success ? 'requestCompleted' : 'requestFailed');
+  setPerfGauge('thumbnail', 'pending', pending.size);
+  dispatchRequests();
+};
+
+const dispatchRequests = (): void => {
+  if (!schedulerInitialized || workerCreationError) return;
+
+  for (let workerIndex = 0; workerIndex < workers.length; workerIndex++) {
+    if (workerBusy[workerIndex]) continue;
+
+    const next = [...pending.values()]
+      .filter((request) => !request.dispatched && !request.waitingForVideo)
+      .sort((a, b) => {
+        if (a.priority !== b.priority) return a.priority === 'visible' ? -1 : 1;
+        return a.sequence - b.sequence;
+      })[0];
+
+    if (!next) return;
+    next.dispatched = true;
+    next.dispatchedWorker = workerIndex;
+    workerBusy[workerIndex] = true;
+    workerCurrentFile[workerIndex] = next.msg.fileId;
+    recordPerfEvent('thumbnail', 'dispatched');
+    try {
+      if (next.msg.imageBitmap) {
+        workers[workerIndex].postMessage(next.msg, [next.msg.imageBitmap]);
+      } else {
+        workers[workerIndex].postMessage(next.msg);
+      }
+    } catch (error) {
+      // postMessage only transfers ownership when it succeeds.
+      next.msg.imageBitmap?.close();
+      console.error('Could not dispatch thumbnail request', error);
+      handleWorkerResponse(workerIndex, next.msg.fileId, false);
+    }
+  }
+};
+
+const handleWorkerResponse = (workerIndex: number, fileId: ID, success: boolean): void => {
+  workerBusy[workerIndex] = false;
+  workerCurrentFile[workerIndex] = undefined;
+  finishRequest(fileId, success);
+};
 
 /**
- * Generates a thumbnail in a Worker: {@link ../workers/thumbnailGenerator.worker}
- * When the worker is finished, the file.thumbnailPath will be updated with ?v=1,
- * causing the image to update in the view where ever it is used
- **/
+ * Generate one thumbnail. Concurrent requests for the same file are shared.
+ * Visible requests take precedence over queued prefetch requests.
+ */
 export const generateThumbnailUsingWorker = action(
-  async (file: ClientFile, thumbnailFilePath: string, timeoutReject = true, timeout = 10000) => {
-    const msg: IThumbnailMessage = {
-      filePath: file.absolutePath,
-      thumbnailFilePath,
-      thumbnailFormat,
-      fileId: file.id,
-    };
+  async (
+    file: ClientFile,
+    thumbnailFilePath: string,
+    timeoutReject = true,
+    timeout = REQUEST_TIMEOUT_MS,
+    priority: ThumbnailPriority = 'visible',
+    element?: HTMLElement,
+  ): Promise<void> => {
+    const existing = pending.get(file.id);
+    if (existing) {
+      if (existing.timedOut) {
+        return Promise.reject(new Error('Thumbnail generation already timed out'));
+      }
+      recordPerfEvent('thumbnail', 'deduplicated');
+      if (priority === 'visible') existing.priority = 'visible';
+      return new Promise<void>((resolve, reject) => {
+        existing.callbacks.push((success) =>
+          success ? resolve() : reject(new Error('Thumbnail generation failed')),
+        );
+      });
+    }
+
+    if (pending.size >= MAX_PENDING_REQUESTS && priority !== 'visible') {
+      recordPerfEvent('thumbnail', 'prefetchDropped');
+      return Promise.resolve();
+    }
 
     return new Promise<void>((resolve, reject) => {
-      setTimeout(() => {
-        if (listeners.has(msg.fileId)) {
-          // Remove the image from the queue when timeout occurs
-          workers[lastSubmittedWorker].postMessage({
-            type: 'cancel',
-            fileId: msg.fileId,
-          });
-          timeoutReject ? reject() : resolve();
-          listeners.delete(msg.fileId);
-          //console.debug(`timeout: unable to generate thumbnail for ${file.name}, retrying: ${!timeoutReject}`);
+      const msg: IThumbnailMessage = {
+        filePath: file.absolutePath,
+        thumbnailFilePath,
+        thumbnailFormat,
+        fileId: file.id,
+      };
+
+      const request = {
+        msg,
+        priority,
+        sequence: nextSequence++,
+        dispatched: false,
+        waitingForVideo: isFileExtensionVideo(file.extension),
+        element,
+        callbacks: [
+          (success: boolean) =>
+            success ? resolve() : reject(new Error('Thumbnail generation failed')),
+        ],
+      } as Omit<PendingRequest, 'timer'> & { timer?: ReturnType<typeof setTimeout> };
+
+      request.timer = setTimeout(() => {
+        const current = pending.get(file.id);
+        if (!current) return;
+        current.cancelVideo?.();
+
+        // Do not free an active worker on timeout; its decoder is not cancellable.
+        // Freeing it early would allow unbounded concurrent decoding under repeated timeouts.
+        if (current.dispatchedWorker === undefined) {
+          finishRequest(file.id, !timeoutReject);
+        } else {
+          current.timedOut = true;
+          current.callbacks.forEach((callback) => callback(!timeoutReject));
+          current.callbacks = [];
+          if (current.timer !== undefined) clearTimeout(current.timer);
         }
       }, timeout);
 
-      // Might already be in progress if called earlier
-      const existingListeners = listeners.get(file.id);
-      if (existingListeners) {
-        existingListeners.push((success) => (success ? resolve() : reject()));
-        return;
-      }
+      pending.set(file.id, request);
+      setPerfGauge('thumbnail', 'pending', pending.size);
+      recordPerfEvent('thumbnail', priority === 'visible' ? 'visibleQueued' : 'prefetchQueued');
 
-      // Otherwise, create a new listener and submit to a worker
-      listeners.set(msg.fileId, [(success) => (success ? resolve() : reject())]);
       if (isFileExtensionVideo(file.extension)) {
-        // get a frame bitmap using a <video> element and let it handle the video and the decoding.
-        // we do this in the main thread and send the ImageBitmap to the worker since workers cannot create DOM elements
-        // Todo: it would be more perfomant to do the whole decoding in the worker but that will need a more complex implementation.
+        let cancelled = false;
+        request.cancelVideo = () => {
+          cancelled = true;
+        };
         generateVideoThumbnailBitmap(file.absolutePath)
           .then((bitmap) => {
-            msg.imageBitmap = bitmap;
-            workers[lastSubmittedWorker].postMessage(msg, [bitmap]);
-            lastSubmittedWorker = (lastSubmittedWorker + 1) % workers.length;
+            const current = pending.get(file.id);
+            if (!current || cancelled) {
+              bitmap.close();
+              return;
+            }
+            current.cancelVideo = undefined;
+            current.msg.imageBitmap = bitmap;
+            current.waitingForVideo = false;
+            dispatchRequests();
           })
-          .catch((err) => {
-            console.error(err);
-            reject(err);
+          .catch(() => {
+            if (!cancelled) finishRequest(file.id, false);
           });
-      } else {
-        workers[lastSubmittedWorker].postMessage(msg);
-        lastSubmittedWorker = (lastSubmittedWorker + 1) % workers.length;
       }
+
+      dispatchRequests();
     });
   },
 );
 
-/**
- * Listens and processes events from the Workers. Should only be used once in the entire app
- * TODO: no need for this to be a hook anymore, should just make a class out of it
- */
-export const useWorkerListener = () => {
-  useEffect(() => {
-    for (let i = 0; i < workers.length; i++) {
-      workers[i].onmessage = (e: { data: IThumbnailMessageResponse }) => {
-        const { fileId } = e.data;
-
-        const callbacks = listeners.get(fileId);
-        if (callbacks) {
-          callbacks.forEach((cb) => cb(true));
-          listeners.delete(fileId);
-        } else {
-          console.debug(
-            'No callbacks found for fileId after successful thumbnail creation:',
-            fileId,
-            'Might have timed out',
-          );
-        }
-      };
-
-      workers[i].onerror = (err) => {
-        console.error('Could not generate thumbnail', `worker ${i}`, err);
-        const fileId = err.message;
-
-        const callbacks = listeners.get(fileId);
-        if (callbacks) {
-          callbacks.forEach((cb) => cb(false));
-          listeners.delete(fileId);
-        } else {
-          console.debug(
-            'No callbacks found for fileId after unsuccessful thumbnail creation:',
-            fileId,
-            'Might have timed out',
-          );
-        }
-      };
+/** Install the app-wide worker pool once; React remounts must not terminate in-flight jobs. */
+export const updatePendingThumbnailPriorities = (viewport: HTMLElement): void => {
+  const viewportRect = viewport.getBoundingClientRect();
+  let changed = false;
+  for (const request of pending.values()) {
+    if (request.dispatched || !request.element) continue;
+    const rect = request.element.getBoundingClientRect();
+    const visible =
+      rect.bottom > viewportRect.top &&
+      rect.top < viewportRect.bottom &&
+      rect.right > viewportRect.left &&
+      rect.left < viewportRect.right;
+    const nextPriority: ThumbnailPriority = visible ? 'visible' : 'prefetch';
+    if (request.priority !== nextPriority) {
+      request.priority = nextPriority;
+      changed = true;
     }
-    return () => workers.forEach((worker) => worker.terminate());
+  }
+  if (changed) dispatchRequests();
+};
+
+export const useWorkerListener = (): void => {
+  useEffect(() => {
+    if (workerListenerInstalled) return;
+
+    try {
+      for (let i = 0; i < NUM_THUMBNAIL_WORKERS; i++) {
+        const worker = new Worker(
+          new URL('src/frontend/workers/thumbnailGenerator.worker', import.meta.url),
+        );
+        workers.push(worker);
+        workerBusy.push(false);
+        workerCurrentFile.push(undefined);
+      }
+    } catch (error) {
+      workerCreationError = error instanceof Error ? error : new Error(String(error));
+      console.error('Could not initialize thumbnail workers', workerCreationError);
+      for (const fileId of Array.from(pending.keys())) finishRequest(fileId, false);
+      return;
+    }
+
+    workers.forEach((worker, workerIndex) => {
+      worker.onmessage = (event: MessageEvent<IThumbnailMessageResponse>) => {
+        handleWorkerResponse(workerIndex, event.data.fileId, Boolean(event.data.thumbnailPath));
+      };
+      worker.onerror = (error) => {
+        console.error('Could not generate thumbnail', `worker ${workerIndex}`, error);
+        const fileId = workerCurrentFile[workerIndex];
+        if (fileId !== undefined) {
+          handleWorkerResponse(workerIndex, fileId, false);
+        } else {
+          workerBusy[workerIndex] = false;
+          dispatchRequests();
+        }
+      };
+    });
+
+    workerListenerInstalled = true;
+    schedulerInitialized = true;
+    dispatchRequests();
   }, []);
 };
 

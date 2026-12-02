@@ -10,6 +10,7 @@ import useMountState from '../../../hooks/useMountState';
 import { MasonryCell } from '../GalleryItem';
 import { Layouter, findViewportEdge } from './layout-helpers';
 import { isFileExtensionVideo } from 'common/fs';
+import { updatePendingThumbnailPriorities } from '../../../image/ThumbnailGeneration';
 
 const SCROLL_PAGE_THRESHOLD = 200;
 
@@ -65,9 +66,11 @@ const VirtualizedRenderer = observer(
         const start = findViewportEdge(yOffset - overdraw, numImages, layout);
         const end = findViewportEdge(yOffset + viewportHeight + overdraw, numImages, layout);
 
+        const boundedEnd = Math.min(end, start + 512);
         setStartRenderIndex(start);
-        // hard limit of 512 images at once, for safety reasons (we don't want any exploding computers). Might be bad for people with 4k screens and small thumbnails...
-        setEndRenderIndex(Math.min(end, start + 512));
+        // Keep the existing safety bound. Thumbnail scheduling uses the actual viewport range,
+        // not the overscan window, so visible work always outranks speculative work.
+        setEndRenderIndex(boundedEnd);
 
         // store the first item in the viewport in the UIStore so that switching between view modes retains the scroll position
         if (setFirstItem) {
@@ -141,6 +144,7 @@ const VirtualizedRenderer = observer(
     }, [fileStore]);
 
     const handleScroll = useCallback(() => {
+      if (wrapperRef.current) updatePendingThumbnailPriorities(wrapperRef.current);
       throttledRedetermine.current(
         numImages,
         overscan || 0,
