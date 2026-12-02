@@ -1,6 +1,6 @@
 import { action, runInAction } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import React, { useCallback, useEffect, useReducer, useRef } from 'react';
+import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { formatTagCountText } from 'common/fmt';
 import { IconSet } from 'widgets';
@@ -563,8 +563,9 @@ const useStableMappedTagTreeNodes = (root: ClientTag) => {
 };
 
 const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
-  const { tagStore, uiStore } = useStore();
+  const { tagStore, uiStore, fileStore } = useStore();
   const root = tagStore.root;
+  const [activeTab, setActiveTab] = useState<'library' | 'explorer'>('library');
   const [state, dispatchFn] = useReducer(reducer, {
     expansion: {},
     editableNode: undefined,
@@ -572,6 +573,11 @@ const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
   });
   const dndData = useTagDnD();
   const vTreeRef = useRef<VirtualizedTreeHandle>(null);
+
+
+  useEffect(() => {
+    setActiveTab(fileStore.isExplorerMode ? 'explorer' : 'library');
+  }, [fileStore.isExplorerMode]);
 
   //// Children update and re-render control ///
   const { treeNodes: children, triggerNodeUpdate } = useStableMappedTagTreeNodes(root);
@@ -807,6 +813,19 @@ const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
       }}
       headerToolbar={
         <Toolbar controls="tag-hierarchy" isCompact>
+          <ToolbarButton
+            text="Library"
+            onClick={() => setActiveTab('library')}
+            pressed={activeTab === 'library'}
+            tooltip="Show Library tags"
+          />
+          <ToolbarButton
+            text="Explorer"
+            onClick={() => setActiveTab('explorer')}
+            pressed={activeTab === 'explorer'}
+            tooltip="Show tags used by Explorer files"
+          />
+          {activeTab === 'library' && (
           {!tagStore.fileCountsInitialized && (
             <ToolbarButton
               icon={IconSet.RELOAD_COMPACT}
@@ -830,11 +849,62 @@ const TagsTree = observer((props: Partial<MultiSplitPaneProps>) => {
               tooltip="Add a new tag"
             />
           )}
+          )}
         </Toolbar>
       }
       {...props}
     >
-      {root.subTags.length === 0 ? (
+      {activeTab === 'explorer' ? (
+        <div className="tag-tree explorer-tag-list">
+          {!fileStore.isExplorerMode ? (
+            <div className="tree-content-label">
+              <i>Open a folder in Explorer to browse its tags.</i>
+            </div>
+          ) : fileStore.explorerTagCounts.length === 0 ? (
+            <div className="tree-content-label">
+              <i>No tags in the current Explorer folder.</i>
+            </div>
+          ) : (
+            fileStore.explorerTagCounts.map(({ tag, count }) => {
+              const isSearched = uiStore.searchCriteriaList.some(
+                (criterion) =>
+                  criterion instanceof ClientTagSearchCriteria && criterion.value === tag.id,
+              );
+              const handleTagSearch = (event: React.MouseEvent) => {
+                event.stopPropagation();
+                const existing = uiStore.searchCriteriaList.find(
+                  (criterion) =>
+                    criterion instanceof ClientTagSearchCriteria && criterion.value === tag.id,
+                );
+                if (existing) {
+                  uiStore.removeSearchCriteria(existing);
+                } else {
+                  uiStore.addSearchCriteria(
+                    new ClientTagSearchCriteria(undefined, 'tags', tag.id, 'contains'),
+                  );
+                }
+              };
+              return (
+                <div
+                  key={tag.id}
+                  className={`tree-content-label explorer-tag-item ${isSearched ? 'selected' : ''}`}
+                  onClick={handleTagSearch}
+                  title={`Filter Explorer files by ${tag.name}`}
+                >
+                  <span style={{ color: tag.viewColor }}>{IconSet.TAG}</span>
+                  <span className="label-text">{tag.name}</span>
+                  <span className="explorer-tag-count">{count}</span>
+                  <SearchButton
+                    onClick={handleTagSearch}
+                    isSearched={isSearched}
+                    htmlTitle={`Filter by ${tag.name}`}
+                  />
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : root.subTags.length === 0 ? (
         <div className="tree-content-label" style={{ padding: '0.25rem' }}>
           {/* <span className="pre-icon">{IconSet.INFO}</span> */}
           {/* No tags or collections created yet */}

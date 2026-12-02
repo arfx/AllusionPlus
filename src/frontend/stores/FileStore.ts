@@ -112,7 +112,20 @@ class FileStore {
   @observable private content: Content = Content.All;
   @observable isExplorerMode: boolean = false;
   /** Temporary Explorer files are never registered in the library database. */
-  private explorerFiles: ClientFile[] = [];
+  @observable.ref private explorerFiles: ClientFile[] = [];
+
+  /** Explorer tag usage across the complete scanned file set, independent of active filters. */
+  @computed get explorerTagCounts(): Array<{ tag: ClientTag; count: number }> {
+    const counts = new Map<ClientTag, number>();
+    for (const file of this.explorerFiles) {
+      for (const tag of file.tags) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts, ([tag, count]) => ({ tag, count })).sort((a, b) =>
+      a.tag.name.localeCompare(b.tag.name, undefined, { sensitivity: 'base' }),
+    );
+  }
   @observable orderDirection: OrderDirection = OrderDirection.Desc;
   @observable orderBy: OrderBy<FileDTO> = 'dateAdded';
   @observable isNaturalOrderingEnabled: boolean = false;
