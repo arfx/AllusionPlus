@@ -10,7 +10,7 @@
     "start": "electron ./build/main.bundle.js",
     "lint": "eslint src/**/*{ts,tsx} widgets/**/*{ts,tsx} --fix",
     "test": "jest",
-    "package": "yarn build && electron-builder",
+    "package": "yarn build && node scripts/package.js",
     "logo": "ncp ./resources/logo/icns/allusion-logomark-fc.icns ./build/icon.icns && ncp ./resources/logo/ico/allusion-logomark-fc-256x256.ico ./build/icon.ico",
     "build": "rimraf dist && yarn production && yarn logo",
     "postinstall": "electron-rebuild -f -w better-sqlite3",
@@ -63,7 +63,7 @@
       "allowToChangeInstallationDirectory": true
     },
     "portable": {
-      "artifactName": "${productName}Portable.${version}.${ext}"
+      "artifactName": "${env.PORTABLE_ARTIFACT_NAME}.${ext}"
     },
     "files": [
       "!node_modules",
